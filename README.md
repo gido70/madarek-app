@@ -39,3 +39,8 @@ sw.js, manifest.webmanifest, icons/   ملفات التطبيق القابل ل�
 - تسجيل دخول حقيقي بكلمات مرور مشفّرة، وصلاحيات على مستوى السجل (Row Level Security).
 - نموذج موافقة ولي أمر إلكتروني، وطلب حذف البيانات، وقناة إبلاغ.
 - مراجعة `legal.html` من محامٍ مرخّص في الإمارات.
+
+## النسخ والأفكار والدليل
+- رقم النسخة الحالية في `assets/core.js` (`APP_VERSION`)، وسجل كل النسخ في [CHANGELOG.md](CHANGELOG.md). لكل نسخة وسم في GitHub.
+- سجل الأفكار: [IDEAS.md](IDEAS.md).
+- دليل الاستخدام: [guide.html](https://gido70.github.io/madarek-app/guide.html).
