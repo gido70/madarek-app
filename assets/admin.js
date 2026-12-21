@@ -1,0 +1,209 @@
+/* Madarek admin console: manager (full) + assistant (view only) */
+'use strict';
+let auth=getAuth();if(auth&&!['manager','assistant'].includes(auth.role))auth=null;
+let view='dash';
+const isViewer=()=>auth&&auth.role==='assistant';
+const E='edit'; // css class hidden for viewers
+
+function shell(){
+  document.body.innerHTML=topbar(auth?`<span class="who">${esc(auth.name)} · ${t(auth.role)}</span><button class="pill" onclick="setAuth(null);location.reload()" data-i18n="logout"></button>`:`<a class="pill" href="index.html" data-i18n="home"></a>`)+
+  (auth?`<div class="banner"><div class="wrap">${isViewer()?'👁 '+t('viewerNote')+' · ':''}<span data-i18n="demoMode"></span></div></div>
+  <nav class="tabs"><div class="wrap" id="tabs">${['dash','week','sessions','teachers','students','reports'].concat(isViewer()?[]:['settings']).map(v=>`<button data-v="${v}" class="${v===view?'on':''}">${t(v)}</button>`).join('')}</div></nav>
+  <main class="app wrap" id="view"></main>`:`<div id="view"></div>`);
+  document.body.classList.toggle('viewer',isViewer());
+  applyLang();
+  document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{view=b.dataset.v;render()});
+}
+function render(){
+  shell();
+  if(!auth)return loginView();
+  ({dash,week,sessions,teachers,students,reports,settings})[view]();
+}
+
+/* ---------- login ---------- */
+function loginView(){
+  $('#view').innerHTML=`<div class="login"><div class="card"><img class="icon" src="icons/icon-192.png" alt=""><h1>${t('adminPortal')}</h1>
+  <label>${t('username')}<input id="u" autocomplete="username"></label>
+  <label>${t('password')}<input id="p" type="password" autocomplete="current-password"></label>
+  <div class="err" id="err"></div><button class="btn lg" id="go">${t('enter')}</button>
+  <div class="demo"><b>${t('demoCreds')}:</b><br>${t('manager')}: ${ltr('admin / admin123')}<br>${t('assistant')}: ${ltr('partner / view123')}</div></div></div>`;
+  const go=()=>{const u=db.settings.users.find(x=>x.user===val('u')&&x.pass===$('#p').value);if(!u){$('#err').textContent=t('badLogin');return}
+    auth={role:u.role,name:u.name,user:u.user};setAuth(auth);render()};
+  $('#go').onclick=go;$('#p').onkeydown=e=>{if(e.key==='Enter')go()};
+}
+
+/* ---------- dashboard ---------- */
+function dash(){
+  const m=todayISO().slice(0,7),month=db.sessions.filter(s=>s.date.startsWith(m)),done=month.filter(s=>s.status==='done');
+  const mins=done.reduce((a,s)=>a+usedMin(s),0),held=month.filter(s=>!['cancelled','scheduled'].includes(s.status)),att=held.length?Math.round(done.length/held.length*100):0;
+  const today=db.sessions.filter(s=>s.date===todayISO()).sort((a,b)=>a.time.localeCompare(b.time));
+  const al=[],in30=new Date();in30.setDate(in30.getDate()+30);
+  db.teachers.filter(x=>x.active!==false).forEach(x=>{const n=`<bdi>${esc(x.name)}</bdi> (${x.id}) `;
+    if(!x.permitNo)al.push(['',n+t('aNoPermit')]);else if(x.permitExpiry&&new Date(x.permitExpiry)<new Date())al.push(['',n+t('aPermitExpired')+' '+x.permitExpiry]);else if(x.permitExpiry&&new Date(x.permitExpiry)<in30)al.push(['am',n+t('aPermitSoon')+' '+x.permitExpiry])});
+  db.students.filter(x=>x.active!==false).forEach(x=>{const b=studentBalance(x.id);if(b.left<=120)al.push(['am',`<bdi>${esc(x.name)}</bdi> (${x.id}) ${t('aLowBal')}: ${fmtH(b.left)}`]);if(!x.consent)al.push(['',`<bdi>${esc(x.name)}</bdi> (${x.id}) ${t('aNoConsent')}`])});
+  const od=db.sessions.filter(isOverdue);if(od.length)al.push(['',`${od.length} ${t('aOverdue')}. <a href="#" onclick="sf.st='overdue';view='sessions';render();return false">${t('recordNow')}</a>`]);
+  $('#view').innerHTML=`<div class="kpis"><div><b>${db.teachers.filter(x=>x.active!==false).length}</b><span>${t('activeTeachers')}</span></div><div><b>${db.students.filter(x=>x.active!==false).length}</b><span>${t('activeStudents')}</span></div><div><b>${done.length}</b><span>${t('doneMonth')}</span></div><div><b>${fmtH(mins)}</b><span>${t('hoursMonth')}</span></div><div><b class="${att>=85?'good':'bad'}">${att}%</b><span>${t('attRate')}</span></div></div>
+  <div class="card"><h2>${t('todaySessions')} (${today.length})</h2>${today.length?sessTable(today):`<p class="muted">${t('noToday')}</p>`}<button class="btn ${E}" onclick="editSession()">${t('newSession')}</button></div>
+  <div class="card"><h2>${t('alerts')} (${al.length})</h2>${al.length?al.map(a=>`<div class="alert ${a[0]}">${a[1]}</div>`).join(''):`<p class="muted">${t('noAlerts')}</p>`}</div>`;
+}
+
+/* ---------- sessions ---------- */
+function sessTable(list){
+  return `<div class="tw"><table><tr><th>${t('codeH')}</th><th>${t('date')}</th><th>${t('time')}</th><th>${t('dur')}</th><th>${t('teacherL')}</th><th>${t('studentL')}</th><th>${t('subject')}</th><th>${t('status')}</th><th>${t('tIn')}</th><th>${t('sIn')}</th><th class="noprint">${t('actions')}</th></tr>
+  ${list.map(s=>{const tc=T(s.teacherId),st=S(s.studentId);return`<tr><td>${code(s.id)}</td><td>${dayName(s.date)} ${ltr(s.date)}</td><td>${ltr(s.time+'–'+endTime(s))}</td><td>${s.actualMin&&+s.actualMin!==+s.duration?s.actualMin:s.duration} ${t('min')}</td>
+  <td>${tc?code(tc.id)+' '+esc(tc.name):'—'}</td><td>${st?code(st.id)+' '+esc(st.name):'—'}</td><td>${esc(s.subject)}</td><td>${stBadge(s.status)}${isOverdue(s)?' <span class="st st-teacher_absent">'+t('pendingRec')+'</span>':''}</td>
+  <td>${s.status==='scheduled'?'—':(s.teacherIn?'✔':'✘')}</td><td>${s.status==='scheduled'?'—':(s.studentIn?'✔':'✘')}</td>
+  <td class="noprint">${s.status==='scheduled'?`<span class="${E}"><button class="btn sm" onclick="quick('${s.id}','done')">${t('markDone')}</button> <button class="btn sm lt" onclick="quick('${s.id}','student_absent')">${t('markSA')}</button> <button class="btn sm lt" onclick="quick('${s.id}','teacher_absent')">${t('markTA')}</button></span> `:''}<button class="btn sm lt" onclick="attend('${s.id}')">${t('attendance')}</button> <button class="btn sm lt ${E}" onclick="editSession('${s.id}')">${t('edit')}</button>${s.link?` <a class="btn sm lt" href="${esc(s.link)}" target="_blank" rel="noopener">${t('link')}</a>`:''}</td></tr>`}).join('')}</table></div>`;
+}
+function quick(id,stt){if(isViewer())return;const s=db.sessions.find(x=>x.id===id);s.status=stt;s.teacherIn=stt!=='teacher_absent';s.studentIn=stt==='done';if(stt==='done'&&!s.actualMin)s.actualMin=s.duration;s.recordedAt=new Date().toISOString();s.recordedBy=auth.user;save();render()}
+let sf={from:'',to:'',t:'',s:'',st:''};
+function sessions(){
+  const list=db.sessions.filter(s=>(!sf.from||s.date>=sf.from)&&(!sf.to||s.date<=sf.to)&&(!sf.t||s.teacherId===sf.t)&&(!sf.s||s.studentId===sf.s)&&(!sf.st||(sf.st==='overdue'?isOverdue(s):s.status===sf.st))).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+  $('#view').innerHTML=`<div class="card"><h2>${t('sessions')}</h2><div class="row noprint">
+  <label>${t('from')}<input type="date" id="f_from" value="${sf.from}"></label><label>${t('to')}<input type="date" id="f_to" value="${sf.to}"></label>
+  <label>${t('teacherL')}<select id="f_t"><option value="">${t('all')}</option>${opts(db.teachers,sf.t)}</select></label>
+  <label>${t('studentL')}<select id="f_s"><option value="">${t('all')}</option>${opts(db.students,sf.s)}</select></label>
+  <label>${t('status')}<select id="f_st"><option value="">${t('all')}</option>${['scheduled','done','student_absent','teacher_absent','cancelled'].map(k=>`<option value="${k}" ${sf.st===k?'selected':''}>${t(k)}</option>`).join('')}<option value="overdue" ${sf.st==='overdue'?'selected':''}>${t('pendingRec')}</option></select></label>
+  <button class="btn lt" onclick="sf={from:'',to:'',t:'',s:'',st:''};render()">${t('clear')}</button><button class="btn ${E}" onclick="editSession()">${t('newSession')}</button><button class="btn lt" onclick="exportSessions()">${t('exportCsv')}</button></div>
+  <p class="muted">${list.length} ${t('count')} · ${t('counted')}: ${fmtH(list.reduce((a,s)=>a+usedMin(s),0))}</p>${list.length?sessTable(list):`<p class="muted">${t('none')}</p>`}</div>`;
+  ['from','to','t','s','st'].forEach(k=>document.getElementById('f_'+k).onchange=e=>{sf[k]=e.target.value;render()});
+  window._list=list;
+}
+function exportSessions(){const l=window._list||db.sessions;download('madarek-sessions.csv',csv([[t('codeH'),t('date'),t('time'),t('dur'),t('actualMin'),t('teacherL')+' '+t('codeH'),t('teacherL'),t('studentL')+' '+t('codeH'),t('studentL'),t('subject'),t('status'),t('tIn'),t('sIn'),t('topic'),t('notes')]].concat(l.map(s=>[s.id,s.date,s.time,s.duration,s.actualMin,s.teacherId,T(s.teacherId)?.name,s.studentId,S(s.studentId)?.name,s.subject,t(s.status),s.status==='scheduled'?'':s.teacherIn?'✔':'✘',s.status==='scheduled'?'':s.studentIn?'✔':'✘',s.topic,s.notes]))),'text/csv')}
+function conflicts(s,ign){const a=toMin(s.time),b=a+ +s.duration;return db.sessions.filter(x=>x.id!==ign&&x.date===s.date&&x.status!=='cancelled'&&(x.teacherId===s.teacherId||x.studentId===s.studentId)).filter(x=>{const c=toMin(x.time);return a<c+ +x.duration&&c<b})}
+const stOpts=sel=>['scheduled','done','student_absent','teacher_absent','cancelled'].map(k=>`<option value="${k}" ${sel===k?'selected':''}>${t(k)}</option>`).join('');
+function editSession(id){
+  if(isViewer())return;if(!db.teachers.length||!db.students.length){alert(t('needTS'));return}
+  const s=id?db.sessions.find(x=>x.id===id):{teacherId:'',studentId:'',subject:'',date:todayISO(),time:'17:00',duration:60,link:'',topic:'',notes:'',status:'scheduled'};
+  openDlg(id?t('edit')+' '+id:t('newSession'),`<div class="grid2">
+  <label>${t('teacherL')}<select id="s_t">${opts(db.teachers.filter(x=>x.active!==false||x.id===s.teacherId),s.teacherId)}</select></label>
+  <label>${t('studentL')}<select id="s_s">${opts(db.students.filter(x=>x.active!==false||x.id===s.studentId),s.studentId)}</select></label>
+  <label>${t('subject')}<input id="s_sub" value="${esc(s.subject)}"></label><label>${t('topic')}<input id="s_topic" value="${esc(s.topic)}"></label>
+  <label>${t('date')}<input type="date" id="s_date" value="${s.date}"></label><label>${t('startTime')}<input type="time" id="s_time" value="${s.time}"></label>
+  <label>${t('durMin')}<input type="number" min="15" step="5" id="s_dur" value="${s.duration}"></label><label>${t('status')}<select id="s_st">${stOpts(s.status)}</select></label>
+  <label class="full">${t('linkL')}<input id="s_link" dir="ltr" value="${esc(s.link)}"></label>
+  ${id?'':`<label>${t('repeat')}<input type="number" min="1" max="52" id="s_rep" value="1"></label>`}
+  <label class="full">${t('notes')}<textarea id="s_notes">${esc(s.notes)}</textarea></label></div><div class="warnbox" id="s_warn"></div>`,[
+  [t('save'),'',()=>{const n={teacherId:val('s_t'),studentId:val('s_s'),subject:val('s_sub'),topic:val('s_topic'),date:val('s_date'),time:val('s_time'),duration:+val('s_dur')||60,status:val('s_st'),link:val('s_link'),notes:val('s_notes')};
+    if(!n.date||!n.time){alert(t('reqDT'));return}
+    const reps=id?1:Math.max(1,+val('s_rep')||1),items=[];for(let i=0;i<reps;i++){const d=new Date(n.date+'T00:00');d.setDate(d.getDate()+7*i);items.push({...n,date:iso(d)})}
+    const cl=items.flatMap(it=>conflicts(it,id)),w=$('#s_warn');
+    if(cl.length&&w.dataset.ok!=='1'){w.style.display='block';w.dataset.ok='1';w.textContent=t('conflict')+': '+cl.map(c=>c.id+' ('+c.date+' '+c.time+')').join(', ')+'. '+t('saveAnyway');return}
+    if(id)Object.assign(s,n);else items.forEach(it=>db.sessions.push({id:nextId('L'),...it,teacherIn:false,studentIn:false,actualMin:'',createdAt:new Date().toISOString(),createdBy:auth.user}));
+    save();closeDlg();render()}],
+  ...(id?[[t('del'),'red',()=>{if(confirm(t('confirmDel'))){db.sessions=db.sessions.filter(x=>x.id!==id);save();closeDlg();render()}}]]:[]),[t('cancel'),'lt',closeDlg]]);
+}
+function attend(id){
+  const s=db.sessions.find(x=>x.id===id),ro=isViewer()?'disabled':'';
+  openDlg(t('recAtt')+' '+id,`<p>${esc(T(s.teacherId)?.name)} ← ${esc(S(s.studentId)?.name)} · ${dayName(s.date)} ${ltr(s.date+' '+s.time)} · ${esc(s.subject)}</p><div class="grid2">
+  <label>${t('status')}<select id="a_st" ${ro}>${stOpts(s.status)}</select></label><label>${t('actualMin')}<input type="number" id="a_min" ${ro} value="${s.actualMin||s.duration}"></label>
+  <label class="chk"><input type="checkbox" id="a_t" ${ro} ${s.teacherIn||s.status==='scheduled'?'checked':''}> ${t('tAttended')}</label><label class="chk"><input type="checkbox" id="a_s" ${ro} ${s.studentIn||s.status==='scheduled'?'checked':''}> ${t('sAttended')}</label>
+  <label class="full">${t('taught')}<input id="a_topic" ${ro} value="${esc(s.topic)}"></label><label class="full">${t('noteParent')}<textarea id="a_notes" ${ro}>${esc(s.notes)}</textarea></label></div>
+  ${s.recordedBy?`<p class="muted">✎ ${esc(s.recordedBy)} · ${esc((s.recordedAt||'').slice(0,16).replace('T',' '))}</p>`:''}`,
+  [...(isViewer()?[]:[[t('save'),'',()=>{s.status=val('a_st');s.actualMin=+val('a_min')||s.duration;s.teacherIn=val('a_t');s.studentIn=val('a_s');s.topic=val('a_topic');s.notes=val('a_notes');s.recordedAt=new Date().toISOString();s.recordedBy=auth.user;save();closeDlg();render()}]]),[t('close'),'lt',closeDlg]]);
+}
+
+/* ---------- week ---------- */
+let ws=(()=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return iso(d)})(),wt='';
+function week(){
+  const days=[...Array(7)].map((_,i)=>{const d=new Date(ws+'T00:00');d.setDate(d.getDate()+i);return iso(d)});
+  $('#view').innerHTML=`<div class="card"><h2>${t('week')}</h2><div class="row noprint"><button class="btn lt" onclick="sw(-7)">${LANG==='ar'?'→':'←'} ${t('prevWeek')}</button><button class="btn lt" onclick="ws=(()=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return iso(d)})();render()">${t('thisWeek')}</button><button class="btn lt" onclick="sw(7)">${t('nextWeek')} ${LANG==='ar'?'←':'→'}</button>
+  <label>${t('teacherL')}<select id="w_t"><option value="">${t('allTeachers')}</option>${opts(db.teachers,wt)}</select></label><button class="btn ${E}" onclick="editSession()">${t('newSession')}</button><button class="btn lt" onclick="print()">${t('print')}</button></div>
+  <p class="muted">${ltr(days[0])} — ${ltr(days[6])} · ${t('clickSlot')}</p>
+  <div class="week">${days.map(d=>{const l=db.sessions.filter(s=>s.date===d&&(!wt||s.teacherId===wt)).sort((a,b)=>a.time.localeCompare(b.time));
+   return`<div class="day ${d===todayISO()?'today':''}"><h4>${dayName(d)} ${ltr(d.slice(5))}</h4>${l.map(s=>`<div class="slot ${s.status}" onclick="attend('${s.id}')"><b>${ltr(s.time+'–'+endTime(s))}</b><br>${esc(T(s.teacherId)?.name)}<br>← ${esc(S(s.studentId)?.name)}<br><span class="muted">${esc(s.subject)} · ${t(s.status)}</span></div>`).join('')}</div>`}).join('')}</div></div>`;
+  $('#w_t').onchange=e=>{wt=e.target.value;render()};
+}
+function sw(n){const d=new Date(ws+'T00:00');d.setDate(d.getDate()+n);ws=iso(d);render()}
+
+/* ---------- teachers ---------- */
+function teachers(){
+  $('#view').innerHTML=`<div class="card"><h2>${t('teachers')} (${db.teachers.length})</h2><div class="row noprint"><button class="btn ${E}" onclick="editTeacher()">${t('newTeacher')}</button></div>
+  <div class="tw"><table><tr><th>${t('codeH')}</th><th>${t('name')}</th><th>${t('subjects')}</th><th>${t('curricula')}</th><th>${t('phone')}</th><th>${t('rate')}</th><th>${t('permitNo')}</th><th>${t('doneCount')}</th><th>${t('hours')}</th><th>${t('status')}</th><th class="noprint"></th></tr>
+  ${db.teachers.map(x=>{const l=db.sessions.filter(s=>s.teacherId===x.id&&s.status==='done'),exp=x.permitExpiry&&new Date(x.permitExpiry)<new Date();
+  return`<tr><td>${code(x.id)}</td><td><b>${esc(x.name)}</b></td><td>${esc(x.subjects)}</td><td>${esc(x.curricula)}</td><td>${ltr(x.phone)}</td><td>${num(+x.rate||0)}</td>
+  <td>${x.permitNo?esc(x.permitNo)+' <span class="'+(exp?'bad':'muted')+'">'+(x.permitExpiry?ltr(x.permitExpiry):'')+'</span>':'<span class="bad">'+t('notRegistered')+'</span>'}</td><td>${l.length}</td><td>${fmtH(l.reduce((a,s)=>a+usedMin(s),0))}</td><td>${x.active===false?'<span class="muted">'+t('stopped')+'</span>':t('active')}</td>
+  <td class="noprint"><button class="btn sm lt ${E}" onclick="editTeacher('${x.id}')">${t('edit')}</button> <button class="btn sm lt" onclick="personReport('T','${x.id}')">${t('statement')}</button></td></tr>`}).join('')}</table></div></div>`;
+}
+const TF=['name','phone','email','subjects','curricula','rate','permitNo','permitExpiry','goodConduct','pin','active','notes'];
+function editTeacher(id){
+  if(isViewer())return;const x=id?T(id):{name:'',phone:'',email:'',subjects:'',curricula:'',rate:'',permitNo:'',permitExpiry:'',goodConduct:'',pin:String(Math.floor(1000+Math.random()*9000)),active:true,notes:''};
+  openDlg(id?t('edit')+' '+id:t('newTeacher'),`<div class="grid2"><label>${t('name')}<input id="t_name" value="${esc(x.name)}"></label><label>${t('phone')}<input id="t_phone" dir="ltr" value="${esc(x.phone)}"></label>
+  <label>${t('email')}<input id="t_email" dir="ltr" value="${esc(x.email)}"></label><label>${t('subjects')}<input id="t_subjects" value="${esc(x.subjects)}"></label>
+  <label>${t('curricula')}<input id="t_curricula" value="${esc(x.curricula)}"></label><label>${t('rate')}<input type="number" id="t_rate" value="${esc(x.rate)}"></label>
+  <label>${t('permitNo')}<input id="t_permitNo" value="${esc(x.permitNo)}"></label><label>${t('permitExp')}<input type="date" id="t_permitExpiry" value="${esc(x.permitExpiry)}"></label>
+  <label>${t('goodConduct')}<input type="date" id="t_goodConduct" value="${esc(x.goodConduct)}"></label><label>${t('pinChange')}<input id="t_pin" dir="ltr" value="${esc(x.pin)}"></label>
+  <label class="chk"><input type="checkbox" id="t_active" ${x.active!==false?'checked':''}> ${t('active')}</label><label class="full">${t('notes')}<textarea id="t_notes">${esc(x.notes)}</textarea></label></div>`,
+  [[t('save'),'',()=>{const n={};TF.forEach(k=>n[k]=val('t_'+k));if(!n.name)return;if(id)Object.assign(x,n);else db.teachers.push({id:nextId('T'),...n,createdAt:new Date().toISOString()});save();closeDlg();render()}],
+   ...(id?[[t('del'),'red',()=>{if(db.sessions.some(s=>s.teacherId===id)){alert(x.name+' '+t('hasSessions'));return}if(confirm(t('confirmDel'))){db.teachers=db.teachers.filter(y=>y.id!==id);save();closeDlg();render()}}]]:[]),[t('cancel'),'lt',closeDlg]]);
+}
+
+/* ---------- students ---------- */
+function students(){
+  $('#view').innerHTML=`<div class="card"><h2>${t('students')} (${db.students.length})</h2><div class="row noprint"><button class="btn ${E}" onclick="editStudent()">${t('newStudent')}</button></div>
+  <div class="tw"><table><tr><th>${t('codeH')}</th><th>${t('name')}</th><th>${t('grade')}</th><th>${t('curriculum')}</th><th>${t('guardian')}</th><th>${t('guardianPhone')}</th><th>${t('bought')}</th><th>${t('used')}</th><th>${t('left')}</th><th>${t('consent')}</th><th class="noprint"></th></tr>
+  ${db.students.map(x=>{const b=studentBalance(x.id);return`<tr><td>${code(x.id)}</td><td><b>${esc(x.name)}</b></td><td>${esc(x.grade)}</td><td>${esc(x.curriculum)}</td><td>${esc(x.guardian)}</td><td>${ltr(x.guardianPhone)}</td>
+  <td>${num(+x.hoursPurchased||0)} ${t('hr')}</td><td>${fmtH(b.used)}</td><td class="${b.left<=120?'bad':'good'}"><b>${fmtH(b.left)}</b></td><td>${x.consent?'✔':'<span class="bad">✘</span>'}</td>
+  <td class="noprint"><button class="btn sm lt ${E}" onclick="editStudent('${x.id}')">${t('edit')}</button> <button class="btn sm lt ${E}" onclick="topUp('${x.id}')">${t('topUp')}</button> <button class="btn sm lt" onclick="personReport('S','${x.id}')">${t('parentReport')}</button></td></tr>`}).join('')}</table></div></div>`;
+}
+const SF=['name','grade','curriculum','school','dob','guardian','guardianPhone','email','hoursPurchased','consent','pin','active','notes'];
+function editStudent(id){
+  if(isViewer())return;const x=id?S(id):{name:'',grade:'',curriculum:'',school:'',dob:'',guardian:'',guardianPhone:'',email:'',hoursPurchased:0,consent:'',pin:String(Math.floor(1000+Math.random()*9000)),active:true,notes:''};
+  openDlg(id?t('edit')+' '+id:t('newStudent'),`<div class="grid2"><label>${t('name')}<input id="st_name" value="${esc(x.name)}"></label><label>${t('grade')}<input id="st_grade" value="${esc(x.grade)}"></label>
+  <label>${t('curriculum')}<input id="st_curriculum" value="${esc(x.curriculum)}"></label><label>${t('school')}<input id="st_school" value="${esc(x.school)}"></label>
+  <label>${t('dob')}<input type="date" id="st_dob" value="${esc(x.dob)}"></label><label>${t('guardian')}<input id="st_guardian" value="${esc(x.guardian)}"></label>
+  <label>${t('guardianPhone')}<input id="st_guardianPhone" dir="ltr" value="${esc(x.guardianPhone)}"></label><label>${t('email')}<input id="st_email" dir="ltr" value="${esc(x.email)}"></label>
+  <label>${t('bought')}<input type="number" id="st_hoursPurchased" value="${esc(x.hoursPurchased)}"></label><label>${t('pinChange')}<input id="st_pin" dir="ltr" value="${esc(x.pin)}"></label>
+  <label class="full">${t('consent')}<input id="st_consent" value="${esc(x.consent)}"></label>
+  <label class="chk"><input type="checkbox" id="st_active" ${x.active!==false?'checked':''}> ${t('active')}</label><label class="full">${t('notes')}<textarea id="st_notes">${esc(x.notes)}</textarea></label></div>`,
+  [[t('save'),'',()=>{const n={};SF.forEach(k=>n[k]=val('st_'+k));if(!n.name)return;if(id)Object.assign(x,n);else db.students.push({id:nextId('S'),...n,createdAt:new Date().toISOString()});save();closeDlg();render()}],
+   ...(id?[[t('del'),'red',()=>{if(db.sessions.some(s=>s.studentId===id)){alert(x.name+' '+t('hasSessions'));return}if(confirm(t('confirmDel'))){db.students=db.students.filter(y=>y.id!==id);save();closeDlg();render()}}]]:[]),[t('cancel'),'lt',closeDlg]]);
+}
+function topUp(id){if(isViewer())return;const h=prompt(t('hoursToAdd')+' — '+S(id).name,'10');if(h&&+h){const x=S(id);x.hoursPurchased=(+x.hoursPurchased||0)+ +h;(x.payments=x.payments||[]).push({date:todayISO(),hours:+h,by:auth.user});save();render()}}
+
+/* ---------- person report ---------- */
+function personReport(type,id){
+  const p=type==='T'?T(id):S(id),l=db.sessions.filter(s=>(type==='T'?s.teacherId:s.studentId)===id).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  const c=k=>l.filter(s=>s.status===k).length,mins=l.reduce((a,s)=>a+(type==='T'?payMin(s):usedMin(s)),0),b=type==='S'?studentBalance(id):null;
+  openDlg((type==='T'?t('statement'):t('parentReport'))+' — '+p.name+' ('+id+')',`<p>${['done','student_absent','teacher_absent','cancelled','scheduled'].map(k=>t(k)+': <b>'+c(k)+'</b>').join(' · ')}<br>
+  ${t('hours')}: <b>${fmtH(mins)}</b>${b?` · ${t('left')}: <b class="${b.left<=120?'bad':'good'}">${fmtH(b.left)}</b>`:` · ${t('due')}: <b>${num(mins/60*(+p.rate||0))}</b> AED`}</p>
+  <div class="tw"><table><tr><th>${t('date')}</th><th>${t('time')}</th><th>${type==='T'?t('studentL'):t('teacherL')}</th><th>${t('subject')}</th><th>${t('status')}</th><th>${t('topic')}</th><th>${t('notes')}</th></tr>
+  ${l.map(s=>`<tr><td>${ltr(s.date)}</td><td>${ltr(s.time)}</td><td>${esc(type==='T'?S(s.studentId)?.name:T(s.teacherId)?.name)}</td><td>${esc(s.subject)}</td><td>${stBadge(s.status)}</td><td class="wrapc">${esc(s.topic)}</td><td class="wrapc">${esc(s.notes)}</td></tr>`).join('')}</table></div>`,
+  [[t('print'),'',()=>{const w=window.open('','_blank');w.document.write(`<html lang="${LANG}" dir="${LANG==='ar'?'rtl':'ltr'}"><head><meta charset="utf-8"><title>${esc(p.name)}</title><link rel="stylesheet" href="assets/style.css"><link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;600&family=Playfair+Display:wght@700&display=swap" rel="stylesheet"></head><body style="padding:24px"><h1>${t('brand')} — ${esc($('#dlgT').textContent)}</h1>${$('#dlgB').innerHTML}<p class="muted">${todayISO()}</p></body></html>`);w.document.close();setTimeout(()=>w.print(),800)}],[t('close'),'lt',closeDlg]]);
+}
+
+/* ---------- reports ---------- */
+let rm=todayISO().slice(0,7);
+function reports(){
+  const l=db.sessions.filter(s=>s.date.startsWith(rm));
+  const tr=db.teachers.map(x=>{const q=l.filter(s=>s.teacherId===x.id),m=q.reduce((a,s)=>a+payMin(s),0);return{x,n:q.length,d:q.filter(s=>s.status==='done').length,ta:q.filter(s=>s.status==='teacher_absent').length,sa:q.filter(s=>s.status==='student_absent').length,m,pay:m/60*(+x.rate||0)}}).filter(r=>r.n);
+  const sr=db.students.map(x=>{const q=l.filter(s=>s.studentId===x.id);return{x,n:q.length,d:q.filter(s=>s.status==='done').length,sa:q.filter(s=>s.status==='student_absent').length,m:q.reduce((a,s)=>a+usedMin(s),0),bal:studentBalance(x.id).left}}).filter(r=>r.n);
+  const pay=tr.reduce((a,r)=>a+r.pay,0),tm=tr.reduce((a,r)=>a+r.m,0);
+  $('#view').innerHTML=`<div class="card"><h2>${t('reports')}</h2><div class="row noprint"><label>${t('month')}<input type="month" id="r_m" value="${rm}"></label><button class="btn lt" onclick="print()">${t('print')}</button><button class="btn lt" onclick="exportReport()">${t('exportCsv')}</button></div>
+  <div class="kpis"><div><b>${l.length}</b><span>${t('recorded')}</span></div><div><b>${l.filter(s=>s.status==='done').length}</b><span>${t('doneCount')}</span></div><div><b>${fmtH(tm)}</b><span>${t('teachHours')}</span></div><div><b>${num(pay)}</b><span>${t('payouts')}</span></div><div><b class="bad">${l.filter(s=>s.status==='teacher_absent').length}</b><span>${t('tAbs')}</span></div><div><b class="bad">${l.filter(s=>s.status==='student_absent').length}</b><span>${t('sAbs')}</span></div></div>
+  <h3>${t('teachers')}</h3><div class="tw"><table><tr><th>${t('codeH')}</th><th>${t('teacherL')}</th><th>${t('count')}</th><th>${t('doneCount')}</th><th>${t('markTA')}</th><th>${t('markSA')}</th><th>${t('hours')}</th><th>${t('rate')}</th><th>${t('due')}</th></tr>
+  ${tr.map(r=>`<tr><td>${code(r.x.id)}</td><td>${esc(r.x.name)}</td><td>${r.n}</td><td>${r.d}</td><td class="${r.ta?'bad':''}">${r.ta}</td><td>${r.sa}</td><td>${fmtH(r.m)}</td><td>${num(+r.x.rate||0)}</td><td><b>${num(r.pay)}</b></td></tr>`).join('')}</table></div>
+  <h3>${t('students')}</h3><div class="tw"><table><tr><th>${t('codeH')}</th><th>${t('studentL')}</th><th>${t('count')}</th><th>${t('attended')}</th><th>${t('absent')}</th><th>${t('attRate')}</th><th>${t('hours')}</th><th>${t('balNow')}</th></tr>
+  ${sr.map(r=>{const h=r.d+r.sa,p=h?Math.round(r.d/h*100):0;return`<tr><td>${code(r.x.id)}</td><td>${esc(r.x.name)}</td><td>${r.n}</td><td>${r.d}</td><td>${r.sa}</td><td class="${p<80?'bad':'good'}">${h?p+'%':'—'}</td><td>${fmtH(r.m)}</td><td class="${r.bal<=120?'bad':''}">${fmtH(r.bal)}</td></tr>`}).join('')}</table></div>
+  <p class="muted">${t('payNote')}</p></div>`;
+  $('#r_m').onchange=e=>{rm=e.target.value;render()};window._rep={tr,sr};
+}
+function exportReport(){const{tr,sr}=window._rep;download('madarek-report-'+rm+'.csv',csv([[t('reports'),rm],[],[t('codeH'),t('teacherL'),t('count'),t('doneCount'),t('markTA'),t('markSA'),t('hours'),t('rate'),t('due')]].concat(tr.map(r=>[r.x.id,r.x.name,r.n,r.d,r.ta,r.sa,(r.m/60).toFixed(1),r.x.rate,Math.round(r.pay)])).concat([[],[t('codeH'),t('studentL'),t('count'),t('attended'),t('absent'),t('hours'),t('balNow')]]).concat(sr.map(r=>[r.x.id,r.x.name,r.n,r.d,r.sa,(r.m/60).toFixed(1),(r.bal/60).toFixed(1)]))),'text/csv')}
+
+/* ---------- settings (manager only) ---------- */
+function settings(){
+  if(isViewer()){view='dash';return render()}
+  const last=localStorage.getItem(KEY+'_saved');
+  $('#view').innerHTML=`<div class="card"><h2>${t('backup')}</h2><div class="alert am">${t('backupWarn')}</div>
+  <p class="muted">${t('lastSave')}: ${last?ltr(last.slice(0,16).replace('T',' ')):'—'} · ${db.teachers.length} ${t('teachers')} · ${db.students.length} ${t('students')} · ${db.sessions.length} ${t('count')}</p>
+  <div class="row"><button class="btn" onclick="download('madarek-backup-'+todayISO()+'.json',JSON.stringify(db,null,1),'application/json')">${t('download')}</button><label class="btn lt" style="flex-direction:row;color:var(--teal)">${t('restore')}<input type="file" accept=".json" id="imp" class="hide"></label></div></div>
+  <div class="card"><h2>${t('policy')}</h2><label class="chk"><input type="checkbox" id="chg" ${db.settings.chargeAbsent?'checked':''}> ${t('chargeAbsent')}</label><br><label class="chk"><input type="checkbox" id="pay" ${db.settings.payOnSA?'checked':''}> ${t('payOnSA')}</label></div>
+  <div class="card"><h2>${t('accounts')}</h2><div class="tw"><table><tr><th>${t('username')}</th><th>${t('password')}</th><th>${t('status')}</th><th>${t('name')}</th></tr>
+  ${db.settings.users.map((u,i)=>`<tr><td>${ltr(u.user)}</td><td><input id="pw${i}" dir="ltr" value="${esc(u.pass)}"></td><td>${t(u.role)}</td><td><input id="nm${i}" value="${esc(u.name)}"></td></tr>`).join('')}</table></div><button class="btn" onclick="saveUsers()">${t('save')}</button></div>
+  <div class="card"><h2>${t('demoData')}</h2><div class="row"><button class="btn lt" onclick="if(confirm('${t('loadDemo')}?')){seed();render()}">${t('loadDemo')}</button><button class="btn red" onclick="if(confirm(t('wipeQ'))&&confirm(t('confirmDel'))){const u=db.settings.users;db=blank();db.settings.users=u;save();render()}">${t('wipe')}</button></div></div>`;
+  $('#chg').onchange=e=>{db.settings.chargeAbsent=e.target.checked;save()};$('#pay').onchange=e=>{db.settings.payOnSA=e.target.checked;save()};
+  $('#imp').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(x=>{try{const d=JSON.parse(x);if(!d.teachers||!d.sessions)throw 0;if(confirm(t('replaceQ'))){db=Object.assign(blank(),d);save();render()}}catch(_){alert(t('invalidFile'))}})};
+}
+function saveUsers(){db.settings.users.forEach((u,i)=>{u.pass=val('pw'+i)||u.pass;u.name=val('nm'+i)||u.name});save();alert(t('saved'))}
+
+render();

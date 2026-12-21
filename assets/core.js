@@ -1,0 +1,157 @@
+/* Madarek core: i18n, data layer, helpers, PWA. Data is stored in this browser (prototype).
+   Replace the DB functions (load/save) with Supabase calls in phase 2. */
+'use strict';
+const KEY='madarek_db_v2';
+
+/* ================= i18n ================= */
+const I18N={
+ar:{
+ brand:'مدارك',tagline:'منصة الدروس عن بعد',lang:'English',home:'الرئيسية',logout:'خروج',install:'تثبيت التطبيق',installHint:'ثبّت مدارك على جهازك ليفتح كتطبيق',later:'لاحقاً',
+ demoMode:'نسخة تجريبية: البيانات محفوظة في هذا المتصفح فقط',
+ login:'تسجيل الدخول',username:'اسم المستخدم',password:'كلمة المرور',code:'الكود',pin:'الرمز السري',enter:'دخول',badLogin:'بيانات الدخول غير صحيحة',
+ demoCreds:'بيانات التجربة',
+ adminPortal:'لوحة الإدارة',teacherPortal:'بوابة المعلم',studentPortal:'بوابة الطالب وولي الأمر',
+ manager:'المدير',assistant:'المساعد (متابعة)',teacher:'المعلم',student:'الطالب',viewerNote:'صلاحية المتابعة: يمكنك الاطلاع على كل شيء دون تعديل.',
+ dash:'لوحة التحكم',week:'الجدول الأسبوعي',sessions:'الحصص والحضور',teachers:'المعلمون',students:'الطلاب',reports:'التقارير',settings:'الإعدادات',
+ activeTeachers:'معلم نشط',activeStudents:'طالب نشط',doneMonth:'حصة منفّذة هذا الشهر',hoursMonth:'ساعات هذا الشهر',attRate:'نسبة الحضور',
+ todaySessions:'حصص اليوم',noToday:'لا توجد حصص اليوم.',newSession:'+ حصة جديدة',alerts:'تنبيهات',noAlerts:'لا توجد تنبيهات.',
+ aNoPermit:'بلا رقم تصريح مدرس خاص مسجّل',aPermitExpired:'انتهى تصريحه في',aPermitSoon:'ينتهي تصريحه في',aLowBal:'رصيده المتبقي',aOverdue:'حصة انتهى وقتها ولم يُسجَّل حضورها',aNoConsent:'بلا موافقة ولي أمر موثّقة',recordNow:'سجّلها الآن',
+ codeH:'الكود',date:'التاريخ',time:'الوقت',dur:'المدة',min:'د',hr:'س',subject:'المادة',topic:'الموضوع',status:'الحالة',tIn:'حضور المعلم',sIn:'حضور الطالب',actions:'إجراءات',
+ markDone:'تمت',markSA:'غاب الطالب',markTA:'غاب المعلم',attendance:'الحضور',edit:'تعديل',del:'حذف',save:'حفظ',cancel:'إلغاء',close:'إغلاق',print:'طباعة',link:'الرابط',join:'دخول الحصة',
+ scheduled:'مجدولة',done:'تمت',student_absent:'غاب الطالب',teacher_absent:'غاب المعلم',cancelled:'ملغاة',pendingRec:'بانتظار التسجيل',
+ from:'من',to:'إلى',all:'الكل',clear:'مسح التصفية',exportCsv:'تصدير Excel',count:'حصة',counted:'الساعات المحتسبة',none:'لا توجد بيانات.',
+ teacherL:'المعلم',studentL:'الطالب',repeat:'تكرار أسبوعي (عدد الأسابيع)',notes:'ملاحظات',linkL:'رابط الحصة (Zoom / Teams / Meet)',startTime:'وقت البداية',durMin:'المدة (دقيقة)',
+ conflict:'تعارض في المواعيد مع',saveAnyway:'اضغط «حفظ» مرة أخرى للحفظ رغم التعارض.',needTS:'أضف معلماً وطالباً واحداً على الأقل أولاً.',reqDT:'التاريخ والوقت مطلوبان',
+ recAtt:'تسجيل حضور الحصة',actualMin:'المدة الفعلية (دقيقة)',tAttended:'حضر المعلم',sAttended:'حضر الطالب',taught:'ما تم شرحه',noteParent:'ملاحظات لولي الأمر',
+ prevWeek:'الأسبوع السابق',thisWeek:'هذا الأسبوع',nextWeek:'الأسبوع التالي',allTeachers:'كل المعلمين',clickSlot:'اضغط على أي حصة لعرضها أو تسجيل حضورها',
+ newTeacher:'+ معلم جديد',newStudent:'+ طالب جديد',name:'الاسم',phone:'الهاتف',email:'البريد',subjects:'المواد',curricula:'المناهج والبوردات',rate:'أجر الساعة (درهم)',permitNo:'رقم تصريح المدرس الخاص',permitExp:'انتهاء التصريح',active:'نشط',stopped:'موقوف',notRegistered:'غير مسجّل',
+ doneCount:'منفّذة',hours:'الساعات',statement:'كشف',grade:'الصف',curriculum:'المنهج',school:'المدرسة',guardian:'ولي الأمر',guardianPhone:'هاتف ولي الأمر',bought:'الساعات المشتراة',used:'المستهلك',left:'المتبقي',topUp:'+ ساعات',parentReport:'تقرير ولي الأمر',
+ consent:'موافقة ولي الأمر موثّقة (الاسم والتاريخ)',consentDate:'تاريخ الموافقة',dob:'تاريخ الميلاد',goodConduct:'شهادة حسن السيرة (تاريخ الإصدار)',
+ hasSessions:'لديه حصص مسجلة. أوقفه بإلغاء «نشط» بدل الحذف حتى لا تضيع السجلات.',confirmDel:'تأكيد الحذف؟',hoursToAdd:'عدد الساعات المضافة',
+ month:'الشهر',recorded:'حصة مسجلة',teachHours:'ساعات تدريس',payouts:'مستحقات المعلمين (درهم)',tAbs:'غياب معلمين',sAbs:'غياب طلاب',due:'المستحق',attended:'حضر',absent:'غاب',balNow:'الرصيد الآن',
+ payNote:'المستحق = الساعات الفعلية للحصص المنفّذة × أجر الساعة.',
+ backup:'النسخ الاحتياطي',backupWarn:'البيانات محفوظة في هذا المتصفح فقط. خذ نسخة احتياطية أسبوعياً على الأقل.',download:'تنزيل نسخة احتياطية',restore:'استرجاع نسخة',lastSave:'آخر حفظ',
+ policy:'السياسات',chargeAbsent:'خصم الحصة من رصيد الطالب عند الغياب دون اعتذار',payOnSA:'دفع أجر المعلم عند غياب الطالب',accounts:'حسابات الإدارة',demoData:'بيانات تجريبية',loadDemo:'تحميل بيانات تجريبية',wipe:'حذف كل البيانات',wipeQ:'سيتم حذف كل البيانات نهائياً. هل أخذت نسخة احتياطية؟',invalidFile:'الملف غير صالح',replaceQ:'استبدال البيانات الحالية بالنسخة المختارة؟',
+ myToday:'حصصي اليوم',myUpcoming:'الحصص القادمة',myHistory:'سجل الحصص',myStudents:'طلابي',myMonth:'هذا الشهر',myEarn:'مستحقاتي هذا الشهر (درهم)',myPermit:'تصريح المدرس الخاص',validUntil:'ساري حتى',
+ welcome:'مرحباً',balance:'رصيد الساعات',upcoming:'الحصص القادمة',history:'الحصص السابقة',teacherNotes:'ملاحظات المعلم',noUpcoming:'لا توجد حصص قادمة.',lowBalWarn:'رصيدك منخفض. تواصل مع الإدارة لتجديد الباقة.',
+ privacy:'الخصوصية',terms:'الشروط',compliance:'الامتثال',legal:'الخصوصية والشروط والامتثال',
+ safeguard:'لا تتم أي حصة إلا عبر رابط المنصة الرسمي. للإبلاغ عن أي سلوك غير لائق تواصل مع الإدارة فوراً.',
+ pinChange:'الرمز السري',saved:'تم الحفظ',readOnly:'صلاحية الاطلاع فقط'
+},
+en:{
+ brand:'Madarek',tagline:'Online tutoring platform',lang:'العربية',home:'Home',logout:'Log out',install:'Install app',installHint:'Install Madarek to open it like an app',later:'Later',
+ demoMode:'Demo version: data is stored in this browser only',
+ login:'Sign in',username:'Username',password:'Password',code:'Code',pin:'PIN',enter:'Sign in',badLogin:'Incorrect sign-in details',
+ demoCreds:'Demo credentials',
+ adminPortal:'Admin console',teacherPortal:'Teacher portal',studentPortal:'Student & parent portal',
+ manager:'Manager',assistant:'Assistant (view only)',teacher:'Teacher',student:'Student',viewerNote:'View-only access: you can see everything but cannot edit.',
+ dash:'Dashboard',week:'Weekly schedule',sessions:'Sessions & attendance',teachers:'Teachers',students:'Students',reports:'Reports',settings:'Settings',
+ activeTeachers:'Active teachers',activeStudents:'Active students',doneMonth:'Sessions delivered this month',hoursMonth:'Hours this month',attRate:'Attendance rate',
+ todaySessions:'Today\'s sessions',noToday:'No sessions today.',newSession:'+ New session',alerts:'Alerts',noAlerts:'No alerts.',
+ aNoPermit:'has no private-tutor permit number on file',aPermitExpired:'permit expired on',aPermitSoon:'permit expires on',aLowBal:'remaining balance',aOverdue:'session(s) ended without attendance recorded',aNoConsent:'has no documented parental consent',recordNow:'Record now',
+ codeH:'Code',date:'Date',time:'Time',dur:'Duration',min:'min',hr:'h',subject:'Subject',topic:'Topic',status:'Status',tIn:'Teacher present',sIn:'Student present',actions:'Actions',
+ markDone:'Done',markSA:'Student absent',markTA:'Teacher absent',attendance:'Attendance',edit:'Edit',del:'Delete',save:'Save',cancel:'Cancel',close:'Close',print:'Print',link:'Link',join:'Join session',
+ scheduled:'Scheduled',done:'Done',student_absent:'Student absent',teacher_absent:'Teacher absent',cancelled:'Cancelled',pendingRec:'Awaiting record',
+ from:'From',to:'To',all:'All',clear:'Clear filters',exportCsv:'Export to Excel',count:'sessions',counted:'Billable hours',none:'No data.',
+ teacherL:'Teacher',studentL:'Student',repeat:'Repeat weekly (number of weeks)',notes:'Notes',linkL:'Session link (Zoom / Teams / Meet)',startTime:'Start time',durMin:'Duration (minutes)',
+ conflict:'Schedule conflict with',saveAnyway:'Press “Save” again to save anyway.',needTS:'Add at least one teacher and one student first.',reqDT:'Date and time are required',
+ recAtt:'Record attendance for',actualMin:'Actual duration (minutes)',tAttended:'Teacher attended',sAttended:'Student attended',taught:'What was covered',noteParent:'Notes for parent',
+ prevWeek:'Previous week',thisWeek:'This week',nextWeek:'Next week',allTeachers:'All teachers',clickSlot:'Click any session to view it or record attendance',
+ newTeacher:'+ New teacher',newStudent:'+ New student',name:'Name',phone:'Phone',email:'Email',subjects:'Subjects',curricula:'Curricula & boards',rate:'Hourly rate (AED)',permitNo:'Private tutor permit no.',permitExp:'Permit expiry',active:'Active',stopped:'Inactive',notRegistered:'Not on file',
+ doneCount:'Delivered',hours:'Hours',statement:'Statement',grade:'Grade',curriculum:'Curriculum',school:'School',guardian:'Parent / guardian',guardianPhone:'Guardian phone',bought:'Hours purchased',used:'Used',left:'Remaining',topUp:'+ Hours',parentReport:'Parent report',
+ consent:'Parental consent on file (name & date)',consentDate:'Consent date',dob:'Date of birth',goodConduct:'Good-conduct certificate (issue date)',
+ hasSessions:'has recorded sessions. Mark as inactive instead of deleting to keep the records.',confirmDel:'Confirm delete?',hoursToAdd:'Hours to add',
+ month:'Month',recorded:'Sessions recorded',teachHours:'Teaching hours',payouts:'Teacher payouts (AED)',tAbs:'Teacher absences',sAbs:'Student absences',due:'Due',attended:'Attended',absent:'Absent',balNow:'Balance now',
+ payNote:'Due = actual hours of delivered sessions × hourly rate.',
+ backup:'Backup',backupWarn:'Data is stored in this browser only. Download a backup at least weekly.',download:'Download backup',restore:'Restore backup',lastSave:'Last saved',
+ policy:'Policies',chargeAbsent:'Deduct the session from the student balance on unexcused absence',payOnSA:'Pay the teacher when the student is absent',accounts:'Admin accounts',demoData:'Demo data',loadDemo:'Load demo data',wipe:'Delete all data',wipeQ:'All data will be permanently deleted. Have you downloaded a backup?',invalidFile:'Invalid file',replaceQ:'Replace current data with the selected backup?',
+ myToday:'My sessions today',myUpcoming:'Upcoming sessions',myHistory:'Session history',myStudents:'My students',myMonth:'This month',myEarn:'My earnings this month (AED)',myPermit:'Private tutor permit',validUntil:'valid until',
+ welcome:'Welcome',balance:'Hours balance',upcoming:'Upcoming sessions',history:'Past sessions',teacherNotes:'Teacher notes',noUpcoming:'No upcoming sessions.',lowBalWarn:'Your balance is low. Contact the admin to renew your package.',
+ privacy:'Privacy',terms:'Terms',compliance:'Compliance',legal:'Privacy, terms & compliance',
+ safeguard:'Sessions take place only through the official platform link. Report any inappropriate behaviour to the admin immediately.',
+ pinChange:'PIN',saved:'Saved',readOnly:'View-only access'
+}};
+let LANG=localStorage.getItem('madarek_lang')||((navigator.language||'').startsWith('ar')?'ar':'ar');
+{const q=new URLSearchParams(location.search).get('lang');if(q==='ar'||q==='en'){LANG=q;localStorage.setItem('madarek_lang',q)}}
+const t=k=>(I18N[LANG]&&I18N[LANG][k])??(I18N.ar[k]??k);
+function applyLang(){
+  document.documentElement.lang=LANG;document.documentElement.dir=LANG==='ar'?'rtl':'ltr';
+  document.querySelectorAll('[data-i18n]').forEach(e=>e.textContent=t(e.dataset.i18n));
+  document.querySelectorAll('[data-ar]').forEach(e=>e.innerHTML=LANG==='ar'?e.dataset.ar:e.dataset.en);
+  document.querySelectorAll('[data-i18n-ph]').forEach(e=>e.placeholder=t(e.dataset.i18nPh));
+  document.querySelectorAll('[data-lang-block]').forEach(e=>e.classList.toggle('hide',e.dataset.langBlock!==LANG));
+}
+function toggleLang(){LANG=LANG==='ar'?'en':'ar';localStorage.setItem('madarek_lang',LANG);applyLang();if(typeof render==='function')render()}
+
+/* ================= data ================= */
+function blank(){return{teachers:[],students:[],sessions:[],seq:{T:0,S:0,L:0},
+  settings:{chargeAbsent:true,payOnSA:false,users:[{user:'admin',pass:'admin123',role:'manager',name:'المدير / Manager'},{user:'partner',pass:'view123',role:'assistant',name:'المساعد / Assistant'}]}}}
+let db=load();
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(!d)return null;const b=blank();d.settings=Object.assign(b.settings,d.settings||{});return Object.assign(b,d)}catch(e){return null}}
+function save(){localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(KEY+'_saved',new Date().toISOString())}
+function nextId(p){db.seq[p]=(db.seq[p]||0)+1;return p+'-'+String(db.seq[p]).padStart(p==='L'?4:3,'0')}
+const T=id=>db.teachers.find(x=>x.id===id),S=id=>db.students.find(x=>x.id===id);
+
+/* ================= helpers ================= */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const todayISO=()=>iso(new Date());
+const DAYS={ar:['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],en:['Sun','Mon','Tue','Wed','Thu','Fri','Sat']};
+const dayName=s=>DAYS[LANG][new Date(s+'T00:00').getDay()];
+const toMin=x=>{const[a,b]=(x||'0:0').split(':');return +a*60+ +b};
+const fmtH=m=>(Math.round(m/6)/10).toLocaleString('en-US')+' '+t('hr');
+const num=n=>Math.round(n).toLocaleString('en-US');
+const usedMin=s=>s.status==='done'?(+s.actualMin||+s.duration):(s.status==='student_absent'&&db.settings.chargeAbsent?+s.duration:0);
+const payMin=s=>s.status==='done'?(+s.actualMin||+s.duration):(s.status==='student_absent'&&db.settings.payOnSA?+s.duration:0);
+const endTime=s=>{const m=toMin(s.time)+ +s.duration;return pad(Math.floor(m/60)%24)+':'+pad(m%60)};
+const stBadge=s=>`<span class="st st-${s}">${t(s)}</span>`;
+const code=c=>`<span class="code">${esc(c)}</span>`;
+const ltr=x=>`<span class="ltr">${esc(x)}</span>`;
+function studentBalance(id){const st=S(id);const used=db.sessions.filter(x=>x.studentId===id).reduce((a,x)=>a+usedMin(x),0);const bought=(+st.hoursPurchased||0)*60;return{bought,used,left:bought-used}}
+function isOverdue(s){return s.status==='scheduled'&&new Date(s.date+'T'+endTime(s))<new Date()}
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+function csv(rows){return '\ufeff'+rows.map(r=>r.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"').join(',')).join('\n')}
+function opts(list,sel){return list.map(x=>`<option value="${esc(x.id)}" ${x.id===sel?'selected':''}>${esc(x.id)} — ${esc(x.name)}</option>`).join('')}
+const val=id=>{const e=document.getElementById(id);return e?(e.type==='checkbox'?e.checked:e.value.trim()):''};
+
+/* ================= dialog ================= */
+function ensureDlg(){if(!$('#dlg'))document.body.insertAdjacentHTML('beforeend','<dialog id="dlg"><div class="hd" id="dlgT"></div><div class="bd" id="dlgB"></div><div class="ft" id="dlgF"></div></dialog>')}
+function openDlg(title,body,buttons){ensureDlg();$('#dlgT').textContent=title;$('#dlgB').innerHTML=body;$('#dlgF').innerHTML='';buttons.forEach(([tx,cls,fn])=>{const b=document.createElement('button');b.className='btn '+(cls||'');b.textContent=tx;b.onclick=fn;$('#dlgF').appendChild(b)});$('#dlg').showModal()}
+const closeDlg=()=>$('#dlg').close();
+
+/* ================= auth (demo only — not secure) ================= */
+const AUTH_KEY='madarek_auth';
+const getAuth=()=>{try{return JSON.parse(sessionStorage.getItem(AUTH_KEY))}catch(e){return null}};
+const setAuth=a=>a?sessionStorage.setItem(AUTH_KEY,JSON.stringify(a)):sessionStorage.removeItem(AUTH_KEY);
+
+/* ================= topbar ================= */
+function topbar(extra){
+  return `<header class="topbar"><div class="wrap">
+  <a class="brand" href="index.html"><img src="icons/icon-192.png" alt=""><span><span data-i18n="brand"></span><small data-i18n="tagline"></small></span></a>
+  <span class="sp"></span>${extra||''}
+  <button class="pill" id="installBtn" hidden data-i18n="install"></button>
+  <button class="pill gold" onclick="toggleLang()" data-i18n="lang"></button></div></header>`;
+}
+
+/* ================= PWA ================= */
+let deferredPrompt=null;
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;const b=$('#installBtn');if(b){b.hidden=false;b.onclick=async()=>{deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;b.hidden=true}}});
+
+/* ================= demo seed ================= */
+function seed(){
+  const tt=[['أ. محمد العلي','رياضيات، فيزياء','وزارة - متقدم، أمريكي',90],['أ. سارة حسن','كيمياء، أحياء','بريطاني Edexcel',100],['أ. خالد يوسف','رياضيات، SAT Math','أمريكي',110],['أ. ريم سالم','لغة عربية، تربية إسلامية','كل المناهج',70]];
+  const tIds=tt.map((x,i)=>{const id=nextId('T');const d=new Date();d.setMonth(d.getMonth()+(i===1?0:14));d.setDate(d.getDate()+(i===1?20:0));
+    db.teachers.push({id,name:x[0],subjects:x[1],curricula:x[2],rate:x[3],phone:'+97150000000'+i,email:'',permitNo:i===3?'':'PT-'+(48210+i),permitExpiry:i===3?'':iso(d),goodConduct:i===3?'':'2026-09-01',pin:String(1111*(i+1)).slice(0,4),active:true});return id});
+  const ss=[['عبدالله أحمد','الصف 10','وزارة - متقدم',20,'2010-05-02'],['مريم خالد','Year 11','بريطاني',12,'2010-01-15'],['يوسف عمر','Grade 11','أمريكي',16,'2009-11-20'],['نورة سعيد','الصف 9','وزارة - متقدم',8,'2011-03-08'],['ليان محمد','Grade 8','أمريكي',10,'2012-07-30']];
+  const sIds=ss.map((x,i)=>{const id=nextId('S');db.students.push({id,name:x[0],grade:x[1],curriculum:x[2],school:'',dob:x[4],guardian:'ولي أمر '+x[0].split(' ')[0],guardianPhone:'+9715',email:'',hoursPurchased:x[3],consent:i===4?'':'ولي الأمر — '+todayISO(),pin:String(1000+i+1),active:true});return id});
+  const plan=[[0,0,'فيزياء - متقدم',1,'17:00'],[0,3,'رياضيات - متقدم',3,'18:00'],[1,1,'كيمياء IGCSE',2,'16:00'],[2,2,'SAT Math',0,'19:00'],[2,4,'رياضيات',4,'17:00'],[3,4,'لغة عربية',2,'18:30'],[3,2,'لغة عربية',5,'16:00']];
+  const base=new Date();base.setDate(base.getDate()-((base.getDay()+6)%7)-14);
+  for(let w=0;w<4;w++)plan.forEach(([ti,si,sub,dow,time],k)=>{const d=new Date(base);d.setDate(d.getDate()+w*7+dow);const date=iso(d);
+    const past=new Date(date+'T'+time)<new Date(Date.now()-86400000);let st='scheduled';if(past)st=(w*7+k)%11===0?'student_absent':(w*7+k)%17===0?'teacher_absent':'done';
+    db.sessions.push({id:nextId('L'),teacherId:tIds[ti],studentId:sIds[si],subject:sub,date,time,duration:60,status:st,teacherIn:st!=='teacher_absent'&&st!=='scheduled',studentIn:st==='done',actualMin:st==='done'?60:'',topic:st==='done'?'مراجعة وحل تمارين':'',notes:st==='done'&&k%2?'مستوى جيد، يحتاج مزيداً من التدريب على المسائل':'',link:'https://zoom.us/j/0000000000',createdAt:new Date().toISOString()})});
+  save();
+}
+if(!db){db=blank();seed()}
