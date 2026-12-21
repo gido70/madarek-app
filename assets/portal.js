@@ -59,7 +59,7 @@ function teacherView(){
   const studs=[...new Set(mine.map(s=>s.studentId))].map(S).filter(Boolean);
   const rt=teacherRating(x.id);
   $('#view').innerHTML=`<h1>${t('welcome')} <bdi>${esc(x.name)}</bdi></h1>${hero(mine,true)}
-  <div class="kpis"><div><b class="stars">${rt.count?rt.avg.toFixed(1)+' ★':t('noRating')}</b><span>${t('avgRating')} (${rt.count})</span></div><div><b>${mm.filter(s=>s.status==='done').length}</b><span>${t('doneMonth')}</span></div><div><b>${fmtH(pm)}</b><span>${t('hoursMonth')}</span></div><div><b>${num(pm/60*(+x.rate||0))}</b><span>${t('myEarn')}</span></div><div><b>${studs.length}</b><span>${t('myStudents')}</span></div></div>
+  <div class="kpis"><div><b class="stars">${rt.count?rt.avg.toFixed(1)+' ★':t('noRating')}</b><span>${t('avgRating')} (${rt.count})</span></div><div><b>${mm.filter(s=>s.status==='done').length}</b><span>${t('doneMonth')}</span></div><div><b>${fmtH(pm)}</b><span>${t('hoursMonth')}</span></div><div><b>${num(pm/60*(+x.rate||0))}</b><span>${t('myEarn')}</span></div><div><b>${num(teacherDue(x.id,weekStart(todayISO())).amt)}</b><span>${t('myWeek')}</span></div><div><b>${studs.length}</b><span>${t('myStudents')}</span></div></div>
   <div class="alert ${!x.permitNo||exp?'':'ok'}">${t('myPermit')}: ${x.permitNo?esc(x.permitNo)+' · '+(exp?'<b class="bad">'+t('aPermitExpired')+' '+x.permitExpiry+'</b>':t('validUntil')+' '+ltr(x.permitExpiry||'—')):'<b class="bad">'+t('notRegistered')+'</b>'}</div>
   ${pend.length?`<div class="card"><h2 class="bad">${t('pendingRec')} (${pend.length})</h2>${pend.map(s=>card(s,true)).join('')}</div>`:''}
   <div class="card"><h2>${t('myToday')} (${today.length})</h2>${today.length?today.map(s=>card(s,true)).join(''):`<p class="muted">${t('noToday')}</p>`}</div>
@@ -90,6 +90,9 @@ function studentView(){
   <div class="kpis"><div><b class="${b.left<=120?'bad':'good'}">${fmtH(b.left)}</b><span>${t('balance')}</span></div><div><b>${done}</b><span>${t('done')}</span></div><div><b class="${pct>=85?'good':'bad'}">${pct}%</b><span>${t('attRate')}</span></div><div><b>${up.length}</b><span>${t('upcoming')}</span></div></div>
   <div class="card"><h3>${t('balance')}: ${fmtH(b.left)} / ${fmtH(b.bought)}</h3><div class="bal"><i style="width:${pctBal}%"></i></div>${b.left<=120?`<div class="alert am">${t('lowBalWarn')}</div>`:''}</div>
   <div class="card"><h2>${t('upcoming')}</h2>${up.length?up.map(s=>card(s,false)).join(''):`<p class="muted">${t('noUpcoming')}</p>`}<p class="muted">${t('cancelPolicy')}</p></div>
+  <div class="card"><h2>💳 ${t('buyHours')}</h2><p class="muted">${t('payPolicy')}</p><button class="btn gold lg" onclick="payDlg()">${t('buyHours')}</button>
+  ${(()=>{const ps=db.payments.filter(p=>p.studentId===x.id).slice(-5).reverse();return ps.length?`<div class="tw" style="margin-top:12px"><table><tr><th>${t('date')}</th><th>${t('hours')}</th><th>${t('amount')}</th><th>${t('method')}</th><th>${t('status')}</th></tr>${ps.map(p=>`<tr><td>${ltr(p.date)}</td><td>${p.hours} ${t('hr')}</td><td>${num(p.amount)} AED</td><td>${t(p.method)}</td><td>${t(p.status)}</td></tr>`).join('')}</table></div>`:''})()}</div>
+
   <div class="card"><h2>${t('history')}</h2>${hist.length?hist.map(s=>card(s,false)).join(''):`<p class="muted">${t('none')}</p>`}</div>
   <p class="muted">🛡 ${t('safeguard')}</p>`;
 }
@@ -101,3 +104,19 @@ function resched(id){const s=db.sessions.find(x=>x.id===id);if(!s||s.studentId!=
   [[t('sendReq'),'',()=>{db.requests.push({id:'Q-'+Date.now(),type:'resched',sessionId:s.id,studentId:s.studentId,teacherId:s.teacherId,text:val('q_r'),date:new Date().toISOString(),hoursBefore:Math.round((startAt(s)-Date.now())/3600000),status:'new'});save();closeDlg();alertBox(t('reschedSent'))}],[t('cancel'),'lt',closeDlg]])}
 function alertBox(m){openDlg(t('brand'),`<p>${esc(m)}</p>`,[[t('close'),'',closeDlg]])}
 render();
+
+/* ---------- parent payment (v1.6.0) ---------- */
+let selPkg=null;
+function payDlg(){const ks=db.settings.packages,bk=db.settings.bank;selPkg=selPkg||(ks[1]||ks[0]||{}).id;
+  const body=()=>`<p class="muted">${t('choosePkg')}</p><div class="pkgs">${ks.map(k=>`<button class="pkg ${k.id===selPkg?'on':''}" onclick="selPkg='${k.id}';$('#dlgB').innerHTML=window._pb()">${esc(k.name)}<b>${num(k.price)} AED</b><span class="muted">${k.hours} ${t('hoursWord')} · ${k.weeks} ${t('weeksWord')} · ${num(k.price/k.hours)} ${t('perHour')}</span></button>`).join('')}</div>
+  <h3>${t('payCard')}</h3>${db.settings.payLink?`<p><button class="btn gold lg" onclick="payCard()">${t('payCard')}</button></p>`:`<p class="muted">${t('noPayLink')}</p>`}
+  <h3>${t('payBank')}</h3><div class="bankbox">${bk.iban?`${t('bankName')}: <b>${esc(bk.name)}</b><br>${t('accHolder')}: <b>${esc(bk.holder)}</b><br>${t('iban')}: <b class="ltr">${esc(bk.iban)}</b>`:'—'}</div>
+  <label style="display:flex;flex-direction:column">${t('transferRef')}<input id="p_ref" dir="ltr"></label>
+  ${db.settings.whatsapp?`<p><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/${esc(db.settings.whatsapp)}?text=${encodeURIComponent(t('sendReceiptWA')+' — '+me().id+' '+me().name)}">💬 ${t('sendReceiptWA')}</a></p>`:''}
+  <p class="muted">${t('payPolicy')}</p>`;
+  window._pb=body;
+  openDlg(t('buyHours'),body(),[[t('sentTransfer'),'',()=>{if(!val('p_ref')){$('#p_ref').focus();return}pend('bank',val('p_ref'))}],[t('cancel'),'lt',closeDlg]]);
+}
+function pend(method,ref){const k=db.settings.packages.find(x=>x.id===selPkg);if(!k)return;db.payments.push({id:nextPay(),studentId:me().id,pkg:k.id,hours:k.hours,amount:k.price,method,ref:ref||'',status:'pending',date:todayISO(),by:'parent'});save();
+  $('#dlgB').innerHTML=`<p><b>✓ ${t('payPending')}</b></p>`;$('#dlgF').innerHTML=`<button class="btn" onclick="closeDlg();render()">OK</button>`}
+function payCard(){const k=db.settings.packages.find(x=>x.id===selPkg);if(!k)return;window.open(db.settings.payLink,'_blank','noopener');pend('card','')}

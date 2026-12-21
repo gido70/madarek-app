@@ -2,7 +2,7 @@
    Replace the DB functions (load/save) with Supabase calls in phase 2. */
 'use strict';
 /* App version: bump on every release and add an entry to CHANGELOG.md */
-const APP_VERSION='1.5.1';
+const APP_VERSION='1.6.0';
 const KEY='madarek_db_v2';
 
 /* ================= i18n ================= */
@@ -91,6 +91,22 @@ en:{
  requests:'Requests',leads:'Trial lesson requests',reschedReqs:'Reschedule requests',handled:'Handled',markHandled:'Done',newReq:'New',noReqs:'No requests.',
  waNumber:'Admin WhatsApp number (international format, no +)',contact:'Contact',avgRating:'Average rating',demoLocal:'In the demo the request is saved on this device only; use the WhatsApp button for real contact.'
 }};
+
+/* ---- payments (v1.6.0) ---- */
+Object.assign(I18N.ar,{payments:'المدفوعات',buyHours:'اشترك أو اشترِ ساعات',packages:'الباقات',pkgName:'اسم الباقة',price:'السعر (درهم)',validWeeks:'الصلاحية (أسابيع)',subscription:'اشتراك شهري',hourPack:'باقة ساعات',
+ payCard:'ادفع بالبطاقة / Apple Pay / Google Pay',payBank:'تحويل بنكي',bankDetails:'بيانات الحساب البنكي',bankName:'البنك',accHolder:'اسم صاحب الحساب',iban:'IBAN',payLink:'رابط الدفع (Ziina / Stripe / Telr)',
+ transferRef:'رقم العملية أو المرجع',sendReceiptWA:'أرسل صورة الإيصال على واتساب',payPending:'تم تسجيل طلب الدفع. يُضاف الرصيد بعد تأكيد الإدارة.',pending:'بانتظار التأكيد',confirmed:'مؤكد',rejected:'مرفوض',
+ confirm:'تأكيد',reject:'رفض',method:'الطريقة',amount:'المبلغ',ref:'المرجع',card:'بطاقة',bank:'تحويل',cash:'نقدي',recordPayment:'تسجيل دفعة',pendingPays:'مدفوعات بانتظار التأكيد',payLog:'سجل المدفوعات',
+ weeklyStatement:'الكشف الأسبوعي للمعلمين',weekOf:'أسبوع يبدأ',markPaid:'تم التحويل',paidOn:'حُوّل في',unpaid:'غير محوّل',totalDue:'إجمالي المستحق',totalIn:'إجمالي المحصّل',
+ saTeacherPct:'نسبة أجر المعلم عند غياب الطالب أو إلغائه المتأخر (%)',payPolicy:'الدفع مقدّماً. لا تُجدول حصة بلا رصيد. التأجيل مجاني قبل 12 ساعة، وبعدها تُخصم الحصة.',noPayLink:'لم تضف الإدارة رابط الدفع بعد. استخدم التحويل البنكي.',
+ myWeek:'مستحقاتي هذا الأسبوع',perHour:'للساعة',hoursWord:'ساعات',weeksWord:'أسابيع',noBalanceBlock:'رصيد الطالب لا يكفي لهذه الحصة. سجّل دفعة أولاً.',payNoteW:'تُحوّل المستحقات كل أحد عن الأسبوع السابق، بعد مهلة 48 ساعة للاعتراضات.',choosePkg:'اختر الباقة',sentTransfer:'حوّلت المبلغ — أرسل'});
+Object.assign(I18N.en,{payments:'Payments',buyHours:'Subscribe or buy hours',packages:'Packages',pkgName:'Package name',price:'Price (AED)',validWeeks:'Valid (weeks)',subscription:'Monthly subscription',hourPack:'Hours pack',
+ payCard:'Pay by card / Apple Pay / Google Pay',payBank:'Bank transfer',bankDetails:'Bank details',bankName:'Bank',accHolder:'Account holder',iban:'IBAN',payLink:'Payment link (Ziina / Stripe / Telr)',
+ transferRef:'Transaction or reference number',sendReceiptWA:'Send the receipt photo on WhatsApp',payPending:'Payment recorded. Hours are added once the admin confirms it.',pending:'Pending',confirmed:'Confirmed',rejected:'Rejected',
+ confirm:'Confirm',reject:'Reject',method:'Method',amount:'Amount',ref:'Reference',card:'Card',bank:'Transfer',cash:'Cash',recordPayment:'Record payment',pendingPays:'Payments awaiting confirmation',payLog:'Payments log',
+ weeklyStatement:'Weekly tutor statement',weekOf:'Week starting',markPaid:'Mark paid',paidOn:'Paid on',unpaid:'Not paid',totalDue:'Total due',totalIn:'Total collected',
+ saTeacherPct:'Tutor pay on student absence or late cancellation (%)',payPolicy:'Payment in advance. No session is booked without balance. Rescheduling is free up to 12 hours before; after that the session is charged.',noPayLink:'The admin has not added a payment link yet. Please use bank transfer.',
+ myWeek:'My earnings this week',perHour:'per hour',hoursWord:'hours',weeksWord:'weeks',noBalanceBlock:'The student balance does not cover this session. Record a payment first.',payNoteW:'Earnings are transferred every Sunday for the previous week, after a 48-hour window for corrections.',choosePkg:'Choose a package',sentTransfer:'I have transferred — send'});
 let LANG=localStorage.getItem('madarek_lang')||((navigator.language||'').startsWith('ar')?'ar':'ar');
 {const q=new URLSearchParams(location.search).get('lang');if(q==='ar'||q==='en'){LANG=q;localStorage.setItem('madarek_lang',q)}}
 const t=k=>(I18N[LANG]&&I18N[LANG][k])??(I18N.ar[k]??k);
@@ -104,8 +120,9 @@ function applyLang(){
 function toggleLang(){LANG=LANG==='ar'?'en':'ar';localStorage.setItem('madarek_lang',LANG);applyLang();if(typeof render==='function')render()}
 
 /* ================= data ================= */
-function blank(){return{teachers:[],students:[],sessions:[],leads:[],requests:[],seq:{T:0,S:0,L:0},
-  settings:{chargeAbsent:true,payOnSA:false,whatsapp:'',users:[{user:'admin',pass:'admin123',role:'manager',name:'المدير / Manager'},{user:'partner',pass:'view123',role:'assistant',name:'المساعد / Assistant'}]}}}
+const DEFAULT_PKGS=()=>[{id:'K1',type:'sub',name:'اشتراك 4 حصص / 4 أسابيع',hours:4,price:560,weeks:4},{id:'K2',type:'sub',name:'اشتراك 8 حصص / 4 أسابيع',hours:8,price:1080,weeks:4},{id:'K3',type:'sub',name:'اشتراك 12 حصة / 4 أسابيع',hours:12,price:1560,weeks:4},{id:'K4',type:'pack',name:'باقة IELTS / SAT — 10 ساعات',hours:10,price:1700,weeks:6},{id:'K5',type:'pack',name:'باقة IELTS / SAT — 20 ساعة',hours:20,price:3300,weeks:10}];
+function blank(){return{teachers:[],students:[],sessions:[],leads:[],requests:[],payments:[],payouts:[],seq:{T:0,S:0,L:0},
+  settings:{chargeAbsent:true,payOnSA:false,saTeacherPct:50,payLink:'',bank:{name:'',holder:'',iban:''},packages:DEFAULT_PKGS(),whatsapp:'',users:[{user:'admin',pass:'admin123',role:'manager',name:'المدير / Manager'},{user:'partner',pass:'view123',role:'assistant',name:'المساعد / Assistant'}]}}}
 let db=load();
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(!d)return null;const b=blank();d.settings=Object.assign(b.settings,d.settings||{});return Object.assign(b,d)}catch(e){return null}}
 function save(){localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(KEY+'_saved',new Date().toISOString())}
@@ -124,7 +141,10 @@ const toMin=x=>{const[a,b]=(x||'0:0').split(':');return +a*60+ +b};
 const fmtH=m=>(Math.round(m/6)/10).toLocaleString('en-US')+' '+t('hr');
 const num=n=>Math.round(n).toLocaleString('en-US');
 const usedMin=s=>s.status==='done'?(+s.actualMin||+s.duration):(s.status==='student_absent'&&db.settings.chargeAbsent?+s.duration:0);
-const payMin=s=>s.status==='done'?(+s.actualMin||+s.duration):(s.status==='student_absent'&&db.settings.payOnSA?+s.duration:0);
+const payMin=s=>s.status==='done'?(+s.actualMin||+s.duration):(s.status==='student_absent'?+s.duration*(+(db.settings.saTeacherPct??0))/100:0);
+const weekStart=d=>{const x=new Date(d+'T00:00');x.setDate(x.getDate()-x.getDay());return iso(x)}; // Sunday
+const inWeek=(s,ws)=>{const e=new Date(ws+'T00:00');e.setDate(e.getDate()+7);return s.date>=ws&&s.date<iso(e)};
+const teacherDue=(id,ws)=>{const x=T(id);const m=db.sessions.filter(s=>s.teacherId===id&&inWeek(s,ws)).reduce((a,s)=>a+payMin(s),0);return{m,amt:m/60*(+x.rate||0)}};
 const endTime=s=>{const m=toMin(s.time)+ +s.duration;return pad(Math.floor(m/60)%24)+':'+pad(m%60)};
 const stBadge=s=>`<span class="st st-${s}">${t(s)}</span>`;
 const code=c=>`<span class="code">${esc(c)}</span>`;
@@ -181,6 +201,12 @@ function seed(){
   save();
 }
 if(!db){db=blank();seed()}
-db.leads=db.leads||[];db.requests=db.requests||[];
+db.leads=db.leads||[];db.requests=db.requests||[];db.payments=db.payments||[];db.payouts=db.payouts||[];
+if(!db.settings.packages)db.settings.packages=DEFAULT_PKGS();if(db.settings.saTeacherPct==null)db.settings.saTeacherPct=db.settings.payOnSA?100:50;if(!db.settings.bank)db.settings.bank={name:'',holder:'',iban:''};
+/* demo: give existing students an opening payment record once */
+if(!db.settings.payDemo){db.students.forEach((x,i)=>{if(+x.hoursPurchased&&!db.payments.some(p=>p.studentId===x.id))db.payments.push({id:'P-'+String(db.payments.length+1).padStart(4,'0'),studentId:x.id,pkg:'',hours:+x.hoursPurchased,amount:+x.hoursPurchased*130,method:i%2?'bank':'card',ref:'DEMO',status:'confirmed',date:todayISO(),by:'demo',applied:true})});
+ if(db.students[1])db.payments.push({id:'P-'+String(db.payments.length+1).padStart(4,'0'),studentId:db.students[1].id,pkg:'K2',hours:8,amount:1080,method:'bank',ref:'FT2612218841',status:'pending',date:todayISO(),by:'parent'});db.settings.payDemo=true;save()}
+const nextPay=()=>'P-'+String(db.payments.length+1).padStart(4,'0');
+function applyPayment(p){if(p.applied)return;const x=S(p.studentId);if(!x)return;x.hoursPurchased=(+x.hoursPurchased||0)+ +p.hours;p.applied=true}
 /* demo: add a test-prep (IELTS / SAT) tutor once, so the new track has a profile */
 if(!db.settings.examDemo&&!db.teachers.some(x=>/IELTS/i.test(x.subjects))){db.teachers.push({id:nextId('T'),name:'أ. هدى إبراهيم',subjects:'IELTS Academic، SAT Reading & Writing، لغة إنجليزية',curricula:'اختبارات IELTS / SAT، كل المناهج',rate:120,phone:'',email:'',permitNo:'PT-48215',permitExpiry:'2028-06-30',goodConduct:'2026-09-01',pin:'5555',active:true,experience:9,languages:'English، العربية',bio:'متخصصة في التحضير لاختبار IELTS Academic (الكتابة والمحادثة) وقسم القراءة والكتابة في SAT، مع اختبار تجريبي كامل كل أسبوعين.'});db.settings.examDemo=true;save()}

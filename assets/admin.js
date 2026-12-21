@@ -8,7 +8,7 @@ const E='edit'; // css class hidden for viewers
 function shell(){
   document.body.innerHTML=topbar(auth?`<span class="who">${esc(auth.name)} · ${t(auth.role)}</span><button class="pill" onclick="setAuth(null);location.reload()" data-i18n="logout"></button>`:`<a class="pill" href="index.html" data-i18n="home"></a>`)+
   (auth?`<div class="banner"><div class="wrap">${isViewer()?'👁 '+t('viewerNote')+' · ':''}<span data-i18n="demoMode"></span></div></div>
-  <nav class="tabs"><div class="wrap" id="tabs">${['dash','week','sessions','teachers','students','requests','reports'].concat(isViewer()?[]:['settings']).map(v=>`<button data-v="${v}" class="${v===view?'on':''}">${t(v)}</button>`).join('')}</div></nav>
+  <nav class="tabs"><div class="wrap" id="tabs">${['dash','week','sessions','teachers','students','payments','requests','reports'].concat(isViewer()?[]:['settings']).map(v=>`<button data-v="${v}" class="${v===view?'on':''}">${t(v)}</button>`).join('')}</div></nav>
   <main class="app wrap" id="view"></main>`:`<div id="view"></div>`);
   document.body.classList.toggle('viewer',isViewer());
   applyLang();
@@ -17,7 +17,7 @@ function shell(){
 function render(){
   shell();
   if(!auth)return loginView();
-  ({dash,week,sessions,teachers,students,requests,reports,settings})[view]();
+  ({dash,week,sessions,teachers,students,payments,requests,reports,settings})[view]();
 }
 
 /* ---------- login ---------- */
@@ -41,6 +41,7 @@ function dash(){
   db.teachers.filter(x=>x.active!==false).forEach(x=>{const n=`<bdi>${esc(x.name)}</bdi> (${x.id}) `;
     if(!x.permitNo)al.push(['',n+t('aNoPermit')]);else if(x.permitExpiry&&new Date(x.permitExpiry)<new Date())al.push(['',n+t('aPermitExpired')+' '+x.permitExpiry]);else if(x.permitExpiry&&new Date(x.permitExpiry)<in30)al.push(['am',n+t('aPermitSoon')+' '+x.permitExpiry])});
   db.students.filter(x=>x.active!==false).forEach(x=>{const b=studentBalance(x.id);if(b.left<=120)al.push(['am',`<bdi>${esc(x.name)}</bdi> (${x.id}) ${t('aLowBal')}: ${fmtH(b.left)}`]);if(!x.consent)al.push(['',`<bdi>${esc(x.name)}</bdi> (${x.id}) ${t('aNoConsent')}`])});
+  const np=db.payments.filter(p=>p.status==='pending').length;if(np)al.unshift(['am',`${t('pendingPays')}: <b>${np}</b> — <a href="#" onclick="view='payments';render();return false">${LANG==='ar'?'افتح':'Open'}</a>`]);
   const nr=db.leads.filter(x=>x.status==='new').length+db.requests.filter(x=>x.status==='new').length;if(nr)al.unshift(['am',`${t('requests')}: <b>${nr}</b> ${t('newReq')} — <a href="#" onclick="view='requests';render();return false">${LANG==='ar'?'افتح':'Open'}</a>`]);
   const od=db.sessions.filter(isOverdue);if(od.length)al.push(['',`${od.length} ${t('aOverdue')}. <a href="#" onclick="sf.st='overdue';view='sessions';render();return false">${t('recordNow')}</a>`]);
   $('#view').innerHTML=`<div class="kpis"><div><b>${db.teachers.filter(x=>x.active!==false).length}</b><span>${t('activeTeachers')}</span></div><div><b>${db.students.filter(x=>x.active!==false).length}</b><span>${t('activeStudents')}</span></div><div><b>${done.length}</b><span>${t('doneMonth')}</span></div><div><b>${fmtH(mins)}</b><span>${t('hoursMonth')}</span></div><div><b class="${att>=85?'good':'bad'}">${att}%</b><span>${t('attRate')}</span></div></div>
@@ -88,6 +89,8 @@ function editSession(id){
   [t('save'),'',()=>{const n={teacherId:val('s_t'),studentId:val('s_s'),subject:val('s_sub'),topic:val('s_topic'),date:val('s_date'),time:val('s_time'),duration:+val('s_dur')||60,status:val('s_st'),link:val('s_link'),notes:val('s_notes')};
     if(!n.date||!n.time){alert(t('reqDT'));return}
     const reps=id?1:Math.max(1,+val('s_rep')||1),items=[];for(let i=0;i<reps;i++){const d=new Date(n.date+'T00:00');d.setDate(d.getDate()+7*i);items.push({...n,date:iso(d)})}
+    const w0=$('#s_warn');if(!id&&w0.dataset.bal!=='1'){const b=studentBalance(n.studentId),fut=db.sessions.filter(x=>x.studentId===n.studentId&&x.status==='scheduled').reduce((a,x)=>a+ +x.duration,0),need=items.reduce((a,x)=>a+ +x.duration,0);
+      if(b.left-fut<need){w0.style.display='block';w0.dataset.bal='1';w0.textContent=t('noBalanceBlock')+' ('+t('left')+': '+fmtH(Math.max(0,b.left-fut))+') '+t('saveAnyway');return}}
     const cl=items.flatMap(it=>conflicts(it,id)),w=$('#s_warn');
     if(cl.length&&w.dataset.ok!=='1'){w.style.display='block';w.dataset.ok='1';w.textContent=t('conflict')+': '+cl.map(c=>c.id+' ('+c.date+' '+c.time+')').join(', ')+'. '+t('saveAnyway');return}
     if(id)Object.assign(s,n);else items.forEach(it=>db.sessions.push({id:nextId('L'),...it,teacherIn:false,studentIn:false,actualMin:'',createdAt:new Date().toISOString(),createdBy:auth.user}));
@@ -162,7 +165,7 @@ function editStudent(id){
   [[t('save'),'',()=>{const n={};SF.forEach(k=>n[k]=val('st_'+k));if(!n.name)return;if(id)Object.assign(x,n);else db.students.push({id:nextId('S'),...n,createdAt:new Date().toISOString()});save();closeDlg();render()}],
    ...(id?[[t('del'),'red',()=>{if(db.sessions.some(s=>s.studentId===id)){alert(x.name+' '+t('hasSessions'));return}if(confirm(t('confirmDel'))){db.students=db.students.filter(y=>y.id!==id);save();closeDlg();render()}}]]:[]),[t('cancel'),'lt',closeDlg]]);
 }
-function topUp(id){if(isViewer())return;const h=prompt(t('hoursToAdd')+' — '+S(id).name,'10');if(h&&+h){const x=S(id);x.hoursPurchased=(+x.hoursPurchased||0)+ +h;(x.payments=x.payments||[]).push({date:todayISO(),hours:+h,by:auth.user});save();render()}}
+function topUp(id){recordPayment(id)}
 
 /* ---------- person report ---------- */
 function personReport(type,id){
@@ -206,6 +209,43 @@ function reports(){
 }
 function exportReport(){const{tr,sr}=window._rep;download('madarek-report-'+rm+'.csv',csv([[t('reports'),rm],[],[t('codeH'),t('teacherL'),t('count'),t('doneCount'),t('markTA'),t('markSA'),t('hours'),t('rate'),t('due')]].concat(tr.map(r=>[r.x.id,r.x.name,r.n,r.d,r.ta,r.sa,(r.m/60).toFixed(1),r.x.rate,Math.round(r.pay)])).concat([[],[t('codeH'),t('studentL'),t('count'),t('attended'),t('absent'),t('hours'),t('balNow')]]).concat(sr.map(r=>[r.x.id,r.x.name,r.n,r.d,r.sa,(r.m/60).toFixed(1),(r.bal/60).toFixed(1)]))),'text/csv')}
 
+
+/* ---------- payments & weekly tutor statement (v1.6.0) ---------- */
+let pw=weekStart(todayISO());{const d=new Date(pw+'T00:00');d.setDate(d.getDate()-7);pw=iso(d)} // default: last full week
+const pkgLabel=k=>k?`${esc(k.name)} · ${k.hours} ${t('hoursWord')} · ${num(k.price)} AED`:'';
+const payStatus=p=>`<span class="st ${p.status==='confirmed'?'st-done':p.status==='pending'?'st-student_absent':'st-teacher_absent'}">${t(p.status)}</span>`;
+function payments(){
+  const pend=db.payments.filter(p=>p.status==='pending'),all=[...db.payments].reverse();
+  const totalIn=db.payments.filter(p=>p.status==='confirmed').reduce((a,p)=>a+ +p.amount,0);
+  const we=new Date(pw+'T00:00');we.setDate(we.getDate()+6);
+  const rows=db.teachers.map(x=>{const l=db.sessions.filter(s=>s.teacherId===x.id&&inWeek(s,pw));const d=teacherDue(x.id,pw);const po=db.payouts.find(o=>o.teacherId===x.id&&o.week===pw);
+    return{x,n:l.filter(s=>s.status==='done').length,sa:l.filter(s=>s.status==='student_absent').length,ta:l.filter(s=>s.status==='teacher_absent').length,...d,po}}).filter(r=>r.n||r.sa||r.ta);
+  const due=rows.reduce((a,r)=>a+r.amt,0);window._wk=rows;
+  const tr=p=>{const st=S(p.studentId);return`<tr><td>${code(p.id)}</td><td>${ltr(p.date)}</td><td>${code(p.studentId)} ${esc(st?st.name:'')}</td><td>${p.hours} ${t('hr')}</td><td><b>${num(p.amount)}</b></td><td>${t(p.method)}</td><td>${ltr(p.ref||'')}</td><td>${payStatus(p)}</td>
+    <td class="noprint">${p.status==='pending'?`<button class="btn sm ${E}" onclick="setPay('${p.id}','confirmed')">${t('confirm')}</button> <button class="btn sm lt ${E}" onclick="setPay('${p.id}','rejected')">${t('reject')}</button>`:''}</td></tr>`};
+  const head=`<tr><th>${t('codeH')}</th><th>${t('date')}</th><th>${t('studentL')}</th><th>${t('hours')}</th><th>${t('amount')}</th><th>${t('method')}</th><th>${t('ref')}</th><th>${t('status')}</th><th class="noprint"></th></tr>`;
+  $('#view').innerHTML=`<div class="kpis"><div><b>${num(totalIn)}</b><span>${t('totalIn')} (AED)</span></div><div><b class="${pend.length?'bad':''}">${pend.length}</b><span>${t('pendingPays')}</span></div><div><b>${num(due)}</b><span>${t('totalDue')} — ${t('weeklyStatement')}</span></div></div>
+  <div class="card"><h2>${t('pendingPays')} (${pend.length})</h2><div class="row noprint"><button class="btn ${E}" onclick="recordPayment()">+ ${t('recordPayment')}</button></div>${pend.length?`<div class="tw"><table>${head}${pend.map(tr).join('')}</table></div>`:`<p class="muted">${t('noReqs')}</p>`}</div>
+  <div class="card"><h2>${t('weeklyStatement')}</h2><div class="row noprint"><label>${t('weekOf')}<input type="date" id="pw" value="${pw}"></label><span class="muted">${ltr(pw)} → ${ltr(iso(we))}</span><button class="btn lt" onclick="exportWeek()">${t('exportCsv')}</button><button class="btn lt" onclick="print()">${t('print')}</button></div>
+  <div class="tw"><table><tr><th>${t('codeH')}</th><th>${t('teacherL')}</th><th>${t('doneCount')}</th><th>${t('markSA')}</th><th>${t('markTA')}</th><th>${t('hours')}</th><th>${t('rate')}</th><th>${t('due')}</th><th>${t('status')}</th></tr>
+  ${rows.map(r=>`<tr><td>${code(r.x.id)}</td><td>${esc(r.x.name)}</td><td>${r.n}</td><td>${r.sa}</td><td class="${r.ta?'bad':''}">${r.ta}</td><td>${fmtH(r.m)}</td><td>${num(+r.x.rate||0)}</td><td><b>${num(r.amt)}</b></td>
+  <td>${r.po?`<span class="st st-done">${t('paidOn')} ${ltr(r.po.date)}</span>`:`<button class="btn sm ${E}" onclick="markPaid('${r.x.id}',${Math.round(r.amt)})">${t('markPaid')}</button><span class="viewer-only muted">${t('unpaid')}</span>`}</td></tr>`).join('')}
+  <tr><td></td><td><b>${t('totalDue')}</b></td><td colspan="5"></td><td><b>${num(due)}</b></td><td></td></tr></table></div><p class="muted">${t('payNoteW')} ${t('saTeacherPct')}: ${db.settings.saTeacherPct}%</p></div>
+  <div class="card"><h2>${t('payLog')} (${all.length})</h2><div class="tw"><table>${head}${all.map(tr).join('')}</table></div></div>`;
+  $('#pw').onchange=e=>{pw=weekStart(e.target.value);render()};
+}
+function setPay(id,st){if(isViewer())return;const p=db.payments.find(x=>x.id===id);p.status=st;p.handledBy=auth.user;p.handledAt=todayISO();if(st==='confirmed')applyPayment(p);save();render()}
+function markPaid(tid,amt){if(isViewer())return;db.payouts.push({teacherId:tid,week:pw,amount:amt,date:todayISO(),by:auth.user});save();render()}
+function exportWeek(){download('madarek-tutor-statement-'+pw+'.csv',csv([[t('weeklyStatement'),pw],[],[t('codeH'),t('teacherL'),t('doneCount'),t('markSA'),t('markTA'),t('hours'),t('rate'),t('due'),t('status')]].concat(window._wk.map(r=>[r.x.id,r.x.name,r.n,r.sa,r.ta,(r.m/60).toFixed(1),r.x.rate,Math.round(r.amt),r.po?t('paidOn')+' '+r.po.date:t('unpaid')]))),'text/csv')}
+function recordPayment(sid){if(isViewer())return;const ks=db.settings.packages;
+  openDlg(t('recordPayment'),`<div class="grid2"><label>${t('studentL')}<select id="rp_s">${opts(db.students,sid)}</select></label><label>${t('choosePkg')}<select id="rp_k"><option value="">—</option>${ks.map(k=>`<option value="${k.id}">${pkgLabel(k)}</option>`).join('')}</select></label>
+  <label>${t('hours')}<input type="number" id="rp_h" value="10"></label><label>${t('amount')} (AED)<input type="number" id="rp_a" value="0"></label>
+  <label>${t('method')}<select id="rp_m"><option value="card">${t('card')}</option><option value="bank">${t('bank')}</option><option value="cash">${t('cash')}</option></select></label><label>${t('ref')}<input id="rp_r" dir="ltr"></label></div>`,
+  [[t('save'),'',()=>{const p={id:nextPay(),studentId:val('rp_s'),pkg:val('rp_k'),hours:+val('rp_h')||0,amount:+val('rp_a')||0,method:val('rp_m'),ref:val('rp_r'),status:'confirmed',date:todayISO(),by:auth.user};if(!p.hours)return;db.payments.push(p);applyPayment(p);save();closeDlg();render()}],[t('cancel'),'lt',closeDlg]]);
+  $('#rp_k').onchange=e=>{const k=ks.find(x=>x.id===e.target.value);if(k){$('#rp_h').value=k.hours;$('#rp_a').value=k.price}};
+}
+function savePaySettings(){db.settings.payLink=val('plink');db.settings.bank={name:val('bk_n'),holder:val('bk_h'),iban:val('bk_i')};db.settings.packages.forEach((k,i)=>{k.name=val('kn'+i);k.hours=+val('kh'+i)||0;k.price=+val('kp'+i)||0;k.weeks=+val('kw'+i)||0});save();alert(t('saved'))}
+
 /* ---------- settings (manager only) ---------- */
 function settings(){
   if(isViewer()){view='dash';return render()}
@@ -213,12 +253,17 @@ function settings(){
   $('#view').innerHTML=`<div class="card"><h2>${t('backup')}</h2><div class="alert am">${t('backupWarn')}</div>
   <p class="muted">${t('lastSave')}: ${last?ltr(last.slice(0,16).replace('T',' ')):'—'} · ${db.teachers.length} ${t('teachers')} · ${db.students.length} ${t('students')} · ${db.sessions.length} ${t('count')}</p>
   <div class="row"><button class="btn" onclick="download('madarek-backup-'+todayISO()+'.json',JSON.stringify(db,null,1),'application/json')">${t('download')}</button><label class="btn lt" style="flex-direction:row;color:var(--teal)">${t('restore')}<input type="file" accept=".json" id="imp" class="hide"></label></div></div>
-  <div class="card"><h2>${t('policy')}</h2><label class="chk"><input type="checkbox" id="chg" ${db.settings.chargeAbsent?'checked':''}> ${t('chargeAbsent')}</label><br><label class="chk"><input type="checkbox" id="pay" ${db.settings.payOnSA?'checked':''}> ${t('payOnSA')}</label></div>
+  <div class="card"><h2>${t('policy')}</h2><label class="chk"><input type="checkbox" id="chg" ${db.settings.chargeAbsent?'checked':''}> ${t('chargeAbsent')}</label><div class="row" style="margin-top:10px"><label>${t('saTeacherPct')}<input type="number" min="0" max="100" id="sapct" value="${esc(db.settings.saTeacherPct)}" style="width:120px"></label></div></div>
+  <div class="card"><h2>${t('payments')}</h2><div class="grid2"><label class="full">${t('payLink')}<input id="plink" dir="ltr" value="${esc(db.settings.payLink||'')}" placeholder="https://"></label>
+  <label>${t('bankName')}<input id="bk_n" value="${esc(db.settings.bank.name)}"></label><label>${t('accHolder')}<input id="bk_h" value="${esc(db.settings.bank.holder)}"></label><label class="full">${t('iban')}<input id="bk_i" dir="ltr" value="${esc(db.settings.bank.iban)}" placeholder="AE00 0000 0000 0000 0000 000"></label></div>
+  <h3>${t('packages')}</h3><div class="tw"><table><tr><th>${t('pkgName')}</th><th>${t('hours')}</th><th>${t('price')}</th><th>${t('validWeeks')}</th><th></th></tr>
+  ${db.settings.packages.map((k,i)=>`<tr><td><input id="kn${i}" value="${esc(k.name)}" style="min-width:220px"></td><td><input type="number" id="kh${i}" value="${k.hours}" style="width:80px"></td><td><input type="number" id="kp${i}" value="${k.price}" style="width:100px"></td><td><input type="number" id="kw${i}" value="${k.weeks}" style="width:80px"></td><td><button class="btn sm red" onclick="db.settings.packages.splice(${i},1);save();render()">✕</button></td></tr>`).join('')}</table></div>
+  <div class="row"><button class="btn lt" onclick="db.settings.packages.push({id:'K'+Date.now(),type:'pack',name:'',hours:10,price:0,weeks:6});render()">+ ${t('packages')}</button><button class="btn" onclick="savePaySettings()">${t('save')}</button></div></div>
   <div class="card"><h2>${t('contact')}</h2><div class="row"><label>${t('waNumber')}<input id="wa" dir="ltr" value="${esc(db.settings.whatsapp||'')}" placeholder="9715XXXXXXXX"></label><button class="btn" onclick="db.settings.whatsapp=val('wa').replace(/\\D/g,'');save();alert(t('saved'))">${t('save')}</button></div></div>
   <div class="card"><h2>${t('accounts')}</h2><div class="tw"><table><tr><th>${t('username')}</th><th>${t('password')}</th><th>${t('status')}</th><th>${t('name')}</th></tr>
   ${db.settings.users.map((u,i)=>`<tr><td>${ltr(u.user)}</td><td><input id="pw${i}" dir="ltr" value="${esc(u.pass)}"></td><td>${t(u.role)}</td><td><input id="nm${i}" value="${esc(u.name)}"></td></tr>`).join('')}</table></div><button class="btn" onclick="saveUsers()">${t('save')}</button></div>
   <div class="card"><h2>${t('demoData')}</h2><div class="row"><button class="btn lt" onclick="if(confirm('${t('loadDemo')}?')){seed();render()}">${t('loadDemo')}</button><button class="btn red" onclick="if(confirm(t('wipeQ'))&&confirm(t('confirmDel'))){const u=db.settings.users;db=blank();db.settings.users=u;save();render()}">${t('wipe')}</button></div></div>`;
-  $('#chg').onchange=e=>{db.settings.chargeAbsent=e.target.checked;save()};$('#pay').onchange=e=>{db.settings.payOnSA=e.target.checked;save()};
+  $('#chg').onchange=e=>{db.settings.chargeAbsent=e.target.checked;save()};$('#sapct').onchange=e=>{db.settings.saTeacherPct=Math.max(0,Math.min(100,+e.target.value||0));save()};
   $('#imp').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(x=>{try{const d=JSON.parse(x);if(!d.teachers||!d.sessions)throw 0;if(confirm(t('replaceQ'))){db=Object.assign(blank(),d);save();render()}}catch(_){alert(t('invalidFile'))}})};
 }
 function saveUsers(){db.settings.users.forEach((u,i)=>{u.pass=val('pw'+i)||u.pass;u.name=val('nm'+i)||u.name});save();alert(t('saved'))}

@@ -192,3 +192,9 @@ footer.site .wrap{display:flex;gap:18px;flex-wrap:wrap;justify-content:space-bet
 .wa{background:#1fa855;border-color:#1fa855}
 .wa:hover{background:#168a45}
 @media(max-width:600px){.hide-m{display:none}}
+.viewer-only{display:none}body.viewer .viewer-only{display:inline}
+.pkgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}
+.pkg{border:2px solid var(--line);border-radius:var(--r);padding:12px;cursor:pointer;background:#fff;text-align:start;font:inherit}
+.pkg.on{border-color:var(--gold);background:#fdf8ee}
+.pkg b{display:block;font-size:1.25em;color:var(--teal)}
+.bankbox{background:#f3f7f7;border-radius:10px;padding:10px 14px;margin:8px 0;line-height:1.9}
