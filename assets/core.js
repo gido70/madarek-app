@@ -2,7 +2,7 @@
    Replace the DB functions (load/save) with Supabase calls in phase 2. */
 'use strict';
 /* App version: bump on every release and add an entry to CHANGELOG.md */
-const APP_VERSION='1.8.1';
+const APP_VERSION='1.9.0';
 const KEY='madarek_db_v2';
 
 /* ================= i18n ================= */
@@ -99,7 +99,7 @@ Object.assign(I18N.ar,{payments:'المدفوعات',buyHours:'اشترك أو �
  confirm:'تأكيد',reject:'رفض',method:'الطريقة',amount:'المبلغ',ref:'المرجع',card:'بطاقة',bank:'تحويل',cash:'نقدي',recordPayment:'تسجيل دفعة',pendingPays:'مدفوعات بانتظار التأكيد',payLog:'سجل المدفوعات',
  weeklyStatement:'الكشف الأسبوعي للمعلمين',weekOf:'أسبوع يبدأ',markPaid:'تم التحويل',paidOn:'حُوّل في',unpaid:'غير محوّل',totalDue:'إجمالي المستحق',totalIn:'إجمالي المحصّل',
  saTeacherPct:'نسبة أجر المعلم عند غياب الطالب أو إلغائه المتأخر (%)',payPolicy:'الدفع مقدّماً. لا تُجدول حصة بلا رصيد. التأجيل مجاني قبل 12 ساعة، وبعدها تُخصم الحصة.',noPayLink:'لم تضف الإدارة رابط الدفع بعد. استخدم التحويل البنكي.',
- myWeek:'مستحقاتي هذا الأسبوع',perHour:'للساعة',hoursWord:'ساعات',weeksWord:'أسابيع',noBalanceBlock:'رصيد الطالب لا يكفي لهذه الحصة. سجّل دفعة أولاً.',payNoteW:'تُحوّل المستحقات كل أحد عن الأسبوع السابق، بعد مهلة 48 ساعة للاعتراضات.',choosePkg:'اختر الباقة',sentTransfer:'حوّلت المبلغ — أرسل',single:'حصة مفردة',pack:'باقة',sub:'اشتراك شهري',course:'خطة مقرر كاملة',type:'النوع',installments:'عدد الدفعات',instOf:'دفعات ×',payFirst:'تدفع الآن الدفعة الأولى',bestValue:'الأوفر',
+ myWeek:'مستحقاتي هذا الأسبوع',perHour:'للساعة',hoursWord:'ساعات',weeksWord:'أسابيع',noBalanceBlock:'رصيد الطالب لا يكفي لهذه الحصة. سجّل دفعة أولاً.',payNoteW:'تُحوّل المستحقات كل أحد عن الأسبوع السابق، بعد مهلة 48 ساعة للاعتراضات.',choosePkg:'اختر الباقة',stagesT:'المراحل التي يدرّسها',anyGrade:'كل الصفوف',gradeT:'الصف',sentTransfer:'حوّلت المبلغ — أرسل',single:'حصة مفردة',pack:'باقة',sub:'اشتراك شهري',course:'خطة مقرر كاملة',type:'النوع',installments:'عدد الدفعات',instOf:'دفعات ×',payFirst:'تدفع الآن الدفعة الأولى',bestValue:'الأوفر',
  coursePlan:'خطة المقرر',newPlan:'+ خطة مقرر',planSubject:'المادة / المقرر',planTotal:'عدد الحصص اللازمة',units:'الوحدات (وحدة في كل سطر، ويمكن كتابة عدد حصصها بعد |)',sessionsDone:'حصة منفّذة من',unitsDone:'وحدات منتهية',remainingS:'حصص متبقية لإنهاء المقرر',balanceCovers:'الرصيد يغطي',sessionsWord:'حصص',needMore:'يلزم شراء',toFinish:'لإنهاء المقرر',covered:'الرصيد يكفي لإنهاء المقرر ✓',noPlan:'لا توجد خطة مقرر بعد.'});
 Object.assign(I18N.en,{payments:'Payments',buyHours:'Subscribe or buy hours',packages:'Packages',pkgName:'Package name',price:'Price (AED)',validWeeks:'Valid (weeks)',subscription:'Monthly subscription',hourPack:'Hours pack',
  payCard:'Pay by card / Apple Pay / Google Pay',payBank:'Bank transfer',bankDetails:'Bank details',bankName:'Bank',accHolder:'Account holder',iban:'IBAN',payLink:'Payment link (Ziina / Stripe / Telr)',
@@ -107,7 +107,7 @@ Object.assign(I18N.en,{payments:'Payments',buyHours:'Subscribe or buy hours',pac
  confirm:'Confirm',reject:'Reject',method:'Method',amount:'Amount',ref:'Reference',card:'Card',bank:'Transfer',cash:'Cash',recordPayment:'Record payment',pendingPays:'Payments awaiting confirmation',payLog:'Payments log',
  weeklyStatement:'Weekly tutor statement',weekOf:'Week starting',markPaid:'Mark paid',paidOn:'Paid on',unpaid:'Not paid',totalDue:'Total due',totalIn:'Total collected',
  saTeacherPct:'Tutor pay on student absence or late cancellation (%)',payPolicy:'Payment in advance. No session is booked without balance. Rescheduling is free up to 12 hours before; after that the session is charged.',noPayLink:'The admin has not added a payment link yet. Please use bank transfer.',
- myWeek:'My earnings this week',perHour:'per hour',hoursWord:'hours',weeksWord:'weeks',noBalanceBlock:'The student balance does not cover this session. Record a payment first.',payNoteW:'Earnings are transferred every Sunday for the previous week, after a 48-hour window for corrections.',choosePkg:'Choose a package',sentTransfer:'I have transferred — send',single:'Single session',pack:'Pack',sub:'Monthly subscription',course:'Full course plan',type:'Type',installments:'Instalments',instOf:'payments ×',payFirst:'You pay the first instalment now',bestValue:'Best value',
+ myWeek:'My earnings this week',perHour:'per hour',hoursWord:'hours',weeksWord:'weeks',noBalanceBlock:'The student balance does not cover this session. Record a payment first.',payNoteW:'Earnings are transferred every Sunday for the previous week, after a 48-hour window for corrections.',choosePkg:'Choose a package',stagesT:'Grade levels taught',anyGrade:'All grades',gradeT:'Grade',sentTransfer:'I have transferred — send',single:'Single session',pack:'Pack',sub:'Monthly subscription',course:'Full course plan',type:'Type',installments:'Instalments',instOf:'payments ×',payFirst:'You pay the first instalment now',bestValue:'Best value',
  coursePlan:'Course plan',newPlan:'+ Course plan',planSubject:'Subject / course',planTotal:'Sessions needed',units:'Units (one per line; add | and its number of sessions)',sessionsDone:'sessions done of',unitsDone:'units completed',remainingS:'sessions left to finish the course',balanceCovers:'The balance covers',sessionsWord:'sessions',needMore:'Buy',toFinish:'more to finish the course',covered:'The balance covers the rest of the course ✓',noPlan:'No course plan yet.'});
 let LANG=localStorage.getItem('madarek_lang')||((navigator.language||'').startsWith('ar')?'ar':'ar');
 {const q=new URLSearchParams(location.search).get('lang');if(q==='ar'||q==='en'){LANG=q;localStorage.setItem('madarek_lang',q)}}
@@ -242,6 +242,14 @@ function editPlan(sid,pid,tid){const st=S(sid);st.plans=st.plans||[];const p=pid
      if(pid)Object.assign(p,n);else st.plans.push({id:'C'+Date.now(),...n});save();closeDlg();render()}],
    ...(pid?[[t('del'),'red',()=>{if(confirm(t('confirmDel'))){st.plans=st.plans.filter(x=>x.id!==pid);save();closeDlg();render()}}]]:[]),[t('cancel'),'lt',closeDlg]]);
 }
+/* ---- grades & stages (v1.9.0): UAE MoE cycles ---- */
+const STAGES={c1:{ar:'الحلقة الأولى (1–4)',en:'Cycle 1 (G1–4)',from:1,to:4},c2:{ar:'الحلقة الثانية (5–8)',en:'Cycle 2 (G5–8)',from:5,to:8},c3:{ar:'الحلقة الثالثة (9–12)',en:'Cycle 3 (G9–12)',from:9,to:12}};
+const stageOf=g=>Object.keys(STAGES).find(k=>g>=STAGES[k].from&&g<=STAGES[k].to);
+const gradeLabel=g=>g?(LANG==='ar'?'الصف '+g:'Grade '+g):'';
+const gradeNoOf=txt=>{const m=String(txt||'').match(/(\d{1,2})/);if(!m)return 0;let n=+m[1];if(/year/i.test(txt))n=n-1;return n>=1&&n<=12?n:0};
+const gradeOpts=sel=>`<option value="">—</option>`+Array.from({length:12},(_,i)=>i+1).map(g=>`<option value="${g}" ${+sel===g?'selected':''}>${gradeLabel(g)}</option>`).join('');
+const stageTags=x=>(x.stages||[]).map(k=>STAGES[k]?STAGES[k][LANG]:'').filter(Boolean);
+if(!db.settings.gradeV){const def={'T-001':['c3'],'T-002':['c3'],'T-003':['c2','c3'],'T-004':['c1','c2','c3'],'T-005':['c3']};db.teachers.forEach(x=>{if(!x.stages)x.stages=def[x.id]||['c3']});db.students.forEach(x=>{if(!x.gradeNo)x.gradeNo=gradeNoOf(x.grade)});db.settings.gradeV=1;save()}
 const nextPay=()=>'P-'+String(db.payments.length+1).padStart(4,'0');
 function applyPayment(p){if(p.applied)return;const x=S(p.studentId);if(!x)return;x.hoursPurchased=(+x.hoursPurchased||0)+ +p.hours;p.applied=true}
 /* demo: add a test-prep (IELTS / SAT) tutor once, so the new track has a profile */

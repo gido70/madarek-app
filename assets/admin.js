@@ -125,7 +125,7 @@ function teachers(){
   $('#view').innerHTML=`<div class="card"><h2>${t('teachers')} (${db.teachers.length})</h2><div class="row noprint"><button class="btn ${E}" onclick="editTeacher()">${t('newTeacher')}</button></div>
   <div class="tw"><table><tr><th>${t('codeH')}</th><th>${t('name')}</th><th>${t('subjects')}</th><th>${t('curricula')}</th><th>${t('phone')}</th><th>${t('rate')}</th><th>${t('avgRating')}</th><th>${t('permitNo')}</th><th>${t('doneCount')}</th><th>${t('hours')}</th><th>${t('status')}</th><th class="noprint"></th></tr>
   ${db.teachers.map(x=>{const l=db.sessions.filter(s=>s.teacherId===x.id&&s.status==='done'),exp=x.permitExpiry&&new Date(x.permitExpiry)<new Date();
-  return`<tr><td>${code(x.id)}</td><td><b>${esc(x.name)}</b></td><td>${esc(x.subjects)}</td><td>${esc(x.curricula)}</td><td>${ltr(x.phone)}</td><td>${num(+x.rate||0)}</td><td>${(r=>r.count?'<span class="stars">'+r.avg.toFixed(1)+' ★</span> ('+r.count+')':'—')(teacherRating(x.id))}</td>
+  return`<tr><td>${code(x.id)}</td><td><b>${esc(x.name)}</b></td><td>${esc(x.subjects)}<br><span class="muted">${stageTags(x).join(' · ')}</span></td><td>${esc(x.curricula)}</td><td>${ltr(x.phone)}</td><td>${num(+x.rate||0)}</td><td>${(r=>r.count?'<span class="stars">'+r.avg.toFixed(1)+' ★</span> ('+r.count+')':'—')(teacherRating(x.id))}</td>
   <td>${x.permitNo?esc(x.permitNo)+' <span class="'+(exp?'bad':'muted')+'">'+(x.permitExpiry?ltr(x.permitExpiry):'')+'</span>':'<span class="bad">'+t('notRegistered')+'</span>'}</td><td>${l.length}</td><td>${fmtH(l.reduce((a,s)=>a+usedMin(s),0))}</td><td>${x.active===false?'<span class="muted">'+t('stopped')+'</span>':t('active')}</td>
   <td class="noprint"><button class="btn sm lt ${E}" onclick="editTeacher('${x.id}')">${t('edit')}</button> <button class="btn sm lt" onclick="personReport('T','${x.id}')">${t('statement')}</button></td></tr>`}).join('')}</table></div></div>`;
 }
@@ -134,13 +134,13 @@ function editTeacher(id){
   if(isViewer())return;const x=id?T(id):{name:'',phone:'',email:'',subjects:'',curricula:'',rate:'',permitNo:'',permitExpiry:'',goodConduct:'',pin:String(Math.floor(1000+Math.random()*9000)),active:true,notes:''};
   openDlg(id?t('edit')+' '+id:t('newTeacher'),`<div class="grid2"><label>${t('name')}<input id="t_name" value="${esc(x.name)}"></label><label>${t('phone')}<input id="t_phone" dir="ltr" value="${esc(x.phone)}"></label>
   <label>${t('email')}<input id="t_email" dir="ltr" value="${esc(x.email)}"></label><label>${t('subjects')}<input id="t_subjects" value="${esc(x.subjects)}"></label>
-  <label>${t('curricula')}<input id="t_curricula" value="${esc(x.curricula)}"></label><label>${t('rate')}<input type="number" id="t_rate" value="${esc(x.rate)}"></label>
+  <label>${t('curricula')}<input id="t_curricula" value="${esc(x.curricula)}"></label><label class="full">${t('stagesT')}<span style="display:flex;gap:14px;flex-wrap:wrap">${Object.keys(STAGES).map(k=>`<label class="chk"><input type="checkbox" class="t_stg" value="${k}" ${(x.stages||[]).includes(k)?'checked':''}> ${STAGES[k][LANG]}</label>`).join('')}</span></label><label>${t('rate')}<input type="number" id="t_rate" value="${esc(x.rate)}"></label>
   <label>${t('permitNo')}<input id="t_permitNo" value="${esc(x.permitNo)}"></label><label>${t('permitExp')}<input type="date" id="t_permitExpiry" value="${esc(x.permitExpiry)}"></label>
   <label>${t('goodConduct')}<input type="date" id="t_goodConduct" value="${esc(x.goodConduct)}"></label><label>${t('pinChange')}<input id="t_pin" dir="ltr" value="${esc(x.pin)}"></label>
   <label>${t('yearsExp')}<input type="number" id="t_experience" value="${esc(x.experience||'')}"></label><label>${t('languages')}<input id="t_languages" value="${esc(x.languages||'')}"></label>
   <label class="full">${t('bio')}<textarea id="t_bio">${esc(x.bio||'')}</textarea></label><label class="full">${t('video')}<input id="t_video" dir="ltr" value="${esc(x.video||'')}"></label>
   <label class="chk"><input type="checkbox" id="t_active" ${x.active!==false?'checked':''}> ${t('active')}</label><label class="full">${t('notes')}<textarea id="t_notes">${esc(x.notes)}</textarea></label></div>`,
-  [[t('save'),'',()=>{const n={};TF.forEach(k=>n[k]=val('t_'+k));if(!n.name)return;if(id)Object.assign(x,n);else db.teachers.push({id:nextId('T'),...n,createdAt:new Date().toISOString()});save();closeDlg();render()}],
+  [[t('save'),'',()=>{const n={};TF.forEach(k=>n[k]=val('t_'+k));n.stages=[...document.querySelectorAll('.t_stg:checked')].map(e=>e.value);if(!n.name)return;if(id)Object.assign(x,n);else db.teachers.push({id:nextId('T'),...n,createdAt:new Date().toISOString()});save();closeDlg();render()}],
    ...(id?[[t('del'),'red',()=>{if(db.sessions.some(s=>s.teacherId===id)){alert(x.name+' '+t('hasSessions'));return}if(confirm(t('confirmDel'))){db.teachers=db.teachers.filter(y=>y.id!==id);save();closeDlg();render()}}]]:[]),[t('cancel'),'lt',closeDlg]]);
 }
 
@@ -152,17 +152,17 @@ function students(){
   <td>${num(+x.hoursPurchased||0)} ${t('hr')}</td><td>${fmtH(b.used)}</td><td class="${b.left<=120?'bad':'good'}"><b>${fmtH(b.left)}</b></td><td>${x.consent?'✔':'<span class="bad">✘</span>'}</td>
   <td class="noprint"><button class="btn sm lt ${E}" onclick="editStudent('${x.id}')">${t('edit')}</button> <button class="btn sm lt ${E}" onclick="topUp('${x.id}')">${t('topUp')}</button> <button class="btn sm lt" onclick="personReport('S','${x.id}')">${t('parentReport')}</button> <button class="btn sm lt ${E}" onclick="${(x.plans||[]).length?`editPlan('${x.id}','${x.plans[0].id}')`:`editPlan('${x.id}')`}">📘 ${t('coursePlan')}${(x.plans||[]).length?' ('+planStats(x,x.plans[0]).pct+'%)':''}</button></td></tr>`}).join('')}</table></div></div>`;
 }
-const SF=['name','grade','curriculum','school','dob','guardian','guardianPhone','email','hoursPurchased','consent','pin','active','notes'];
+const SF=['name','gradeNo','curriculum','school','dob','guardian','guardianPhone','email','hoursPurchased','consent','pin','active','notes'];
 function editStudent(id){
   if(isViewer())return;const x=id?S(id):{name:'',grade:'',curriculum:'',school:'',dob:'',guardian:'',guardianPhone:'',email:'',hoursPurchased:0,consent:'',pin:String(Math.floor(1000+Math.random()*9000)),active:true,notes:''};
-  openDlg(id?t('edit')+' '+id:t('newStudent'),`<div class="grid2"><label>${t('name')}<input id="st_name" value="${esc(x.name)}"></label><label>${t('grade')}<input id="st_grade" value="${esc(x.grade)}"></label>
+  openDlg(id?t('edit')+' '+id:t('newStudent'),`<div class="grid2"><label>${t('name')}<input id="st_name" value="${esc(x.name)}"></label><label>${t('grade')}<select id="st_gradeNo">${gradeOpts(x.gradeNo||gradeNoOf(x.grade))}</select></label>
   <label>${t('curriculum')}<input id="st_curriculum" value="${esc(x.curriculum)}"></label><label>${t('school')}<input id="st_school" value="${esc(x.school)}"></label>
   <label>${t('dob')}<input type="date" id="st_dob" value="${esc(x.dob)}"></label><label>${t('guardian')}<input id="st_guardian" value="${esc(x.guardian)}"></label>
   <label>${t('guardianPhone')}<input id="st_guardianPhone" dir="ltr" value="${esc(x.guardianPhone)}"></label><label>${t('email')}<input id="st_email" dir="ltr" value="${esc(x.email)}"></label>
   <label>${t('bought')}<input type="number" id="st_hoursPurchased" value="${esc(x.hoursPurchased)}"></label><label>${t('pinChange')}<input id="st_pin" dir="ltr" value="${esc(x.pin)}"></label>
   <label class="full">${t('consent')}<input id="st_consent" value="${esc(x.consent)}"></label>
   <label class="chk"><input type="checkbox" id="st_active" ${x.active!==false?'checked':''}> ${t('active')}</label><label class="full">${t('notes')}<textarea id="st_notes">${esc(x.notes)}</textarea></label></div>`,
-  [[t('save'),'',()=>{const n={};SF.forEach(k=>n[k]=val('st_'+k));if(!n.name)return;if(id)Object.assign(x,n);else db.students.push({id:nextId('S'),...n,createdAt:new Date().toISOString()});save();closeDlg();render()}],
+  [[t('save'),'',()=>{const n={};SF.forEach(k=>n[k]=val('st_'+k));n.gradeNo=+n.gradeNo||0;n.grade=gradeLabel(n.gradeNo);if(!n.name)return;if(id)Object.assign(x,n);else db.students.push({id:nextId('S'),...n,createdAt:new Date().toISOString()});save();closeDlg();render()}],
    ...(id?[[t('del'),'red',()=>{if(db.sessions.some(s=>s.studentId===id)){alert(x.name+' '+t('hasSessions'));return}if(confirm(t('confirmDel'))){db.students=db.students.filter(y=>y.id!==id);save();closeDlg();render()}}]]:[]),[t('cancel'),'lt',closeDlg]]);
 }
 function topUp(id){recordPayment(id)}

@@ -39,6 +39,7 @@
 <div class="filters">
 <select id="fc" onchange="render()"></select>
 <select id="fs" onchange="render()"></select>
+<select id="fg" onchange="render()"></select>
 <input id="fq" type="search" oninput="render()">
 </div>
 <p class="muted" id="guar" style="text-align:center;margin:-6px 0 16px"></p>
@@ -51,7 +52,8 @@ const isExam=x=>/IELTS|SAT|TOEFL/i.test(x.subjects+' '+x.curricula);
 const split=s=>String(s||'').split(/[،,]/).map(x=>x.trim()).filter(Boolean);
 function lessonsOf(id){return db.sessions.filter(s=>s.teacherId===id&&s.status==='done').length}
 function render(){
-  const fc=$('#fc'),fs=$('#fs'),fq=$('#fq');const c=fc.value,sj=fs.value;
+  const fc=$('#fc'),fs=$('#fs'),fq=$('#fq'),fg=$('#fg');const c=fc.value,sj=fs.value,gr=+fg.value||0;
+  fg.innerHTML=gradeOpts(gr).replace('<option value="">—</option>',`<option value="">${t('anyGrade')}</option>`);
   fc.innerHTML=`<option value="">${t('anyCurr')}</option>`+CURR.map(([k,l])=>`<option value="${k}" ${k===c?'selected':''}>${l[LANG]}</option>`).join('');
   const subs=[...new Set(db.teachers.filter(x=>x.active).flatMap(x=>split(x.subjects)))];
   fs.innerHTML=`<option value="">${t('anySubj')}</option>`+subs.map(s=>`<option ${s===sj?'selected':''}>${esc(s)}</option>`).join('');
@@ -60,13 +62,14 @@ function render(){
   const list=db.teachers.filter(x=>x.active)
     .filter(x=>!c||(c==='exam'?isExam(x):(x.curricula.includes(c)||x.curricula.includes('كل'))))
     .filter(x=>!sj||split(x.subjects).includes(sj))
+    .filter(x=>!gr||(x.stages||[]).includes(stageOf(gr)))
     .filter(x=>!q||(x.name+' '+x.subjects+' '+(x.bio||'')).toLowerCase().includes(q))
     .map(x=>({x,r:teacherRating(x.id)})).sort((a,b)=>b.r.avg-a.r.avg);
   $('#list').innerHTML=list.length?list.map(({x,r})=>{
     const ini=x.name.replace(/^أ\.\s*/,'').trim().charAt(0);
     return `<div class="tcard"><div class="top"><div class="avatar">${esc(ini)}</div><div><h3>${esc(x.name)}</h3>
       <div>${r.count?`<span class="stars">${stars(r.avg)}</span> <b>${r.avg.toFixed(1)}</b> <span class="muted">(${r.count} ${t('reviews')})</span>`:`<span class="muted">${t('noRating')}</span>`}</div></div></div>
-      <div class="tags">${split(x.subjects).map(s=>`<span>${esc(s)}</span>`).join('')}${split(x.curricula).map(s=>`<span>${esc(s)}</span>`).join('')}</div>
+      <div class="tags">${split(x.subjects).map(s=>`<span>${esc(s)}</span>`).join('')}${split(x.curricula).map(s=>`<span>${esc(s)}</span>`).join('')}${stageTags(x).map(s=>`<span class="stg">🎓 ${esc(s)}</span>`).join('')}</div>
       ${x.bio?`<p style="margin:0">${esc(x.bio)}</p>`:''}
       <div class="muted">${x.experience?`${t('yearsExp')}: <b>${esc(x.experience)}</b> · `:''}${lessonsOf(x.id)} ${t('lessonsDone')}${x.languages?` · ${esc(x.languages)}`:''}</div>
       ${x.video?`<a class="muted" href="${esc(x.video)}" target="_blank" rel="noopener">▶ ${t('video')}</a>`:''}
@@ -78,9 +81,9 @@ function render(){
 function trial(id){const x=T(id);
   openDlg(t('trialTitle')+' — '+x.name,`<p class="muted">${t('trialFree')} · ${t('matchGuarantee')}</p><div class="grid2">
   <label>${t('yourName')}<input id="l_p"></label><label>${t('studentName')}<input id="l_s"></label>
-  <label>${LANG==='ar'?'رقم الجوال':'Mobile'}<input id="l_ph" type="tel" dir="ltr" placeholder="05x xxx xxxx"></label><label>${LANG==='ar'?'الصف':'Grade'}<input id="l_g"></label>
+  <label>${LANG==='ar'?'رقم الجوال':'Mobile'}<input id="l_ph" type="tel" dir="ltr" placeholder="05x xxx xxxx"></label><label>${t('gradeT')}<select id="l_g">${gradeOpts(+$('#fg').value||0)}</select></label>
   <label class="full">${t('prefTime')}<input id="l_t"></label></div><p class="muted">${t('demoLocal')}</p>`,
-  [[t('sendReq'),'gold',()=>{if(!val('l_p')||!val('l_ph'))return;db.leads.push({id:'R-'+Date.now(),parent:val('l_p'),student:val('l_s'),phone:val('l_ph'),grade:val('l_g'),curriculum:$('#fc').value,subject:$('#fs').value,teacherId:id,time:val('l_t'),status:'new',date:todayISO()});save();
+  [[t('sendReq'),'gold',()=>{if(!val('l_p')||!val('l_ph'))return;db.leads.push({id:'R-'+Date.now(),parent:val('l_p'),student:val('l_s'),phone:val('l_ph'),grade:gradeLabel(+val('l_g')),curriculum:$('#fc').value,subject:$('#fs').value,teacherId:id,time:val('l_t'),status:'new',date:todayISO()});save();
     $('#dlgB').innerHTML=`<p><b>✓ ${t('reqSent')}</b></p>`;$('#dlgF').innerHTML=`<button class="btn" onclick="closeDlg()">OK</button>`}],
    [LANG==='ar'?'إلغاء':'Cancel','lt',closeDlg]]);
 }
