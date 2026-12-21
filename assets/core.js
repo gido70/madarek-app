@@ -129,10 +129,9 @@ const setAuth=a=>a?sessionStorage.setItem(AUTH_KEY,JSON.stringify(a)):sessionSto
 /* ================= topbar ================= */
 function topbar(extra){
   return `<header class="topbar"><div class="wrap">
-  <a class="brand" href="index.html"><img src="icons/icon-192.png" alt=""><span><span data-i18n="brand"></span><small data-i18n="tagline"></small></span></a>
-  <span class="sp"></span>${extra||''}
-  <button class="pill" id="installBtn" hidden data-i18n="install"></button>
-  <button class="pill gold" onclick="toggleLang()" data-i18n="lang"></button></div></header>`;
+  <div class="tb-start">${extra||''}<button class="pill" id="installBtn" hidden data-i18n="install"></button></div>
+  <a class="logo-badge" href="index.html" aria-label="Madarek"><img src="assets/logo.png" alt="مدارك Madarek"></a>
+  <div class="tb-end"><button class="pill gold lang" onclick="toggleLang()" data-i18n="lang"></button></div></div></header>`;
 }
 
 /* ================= PWA ================= */

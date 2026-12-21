@@ -22,7 +22,7 @@ function render(){
 
 /* ---------- login ---------- */
 function loginView(){
-  $('#view').innerHTML=`<div class="login"><div class="card"><img class="icon" src="icons/icon-192.png" alt=""><h1>${t('adminPortal')}</h1>
+  $('#view').innerHTML=`<div class="login"><div class="card"><img class="icon" src="assets/logo.png" alt="Madarek"><h1>${t('adminPortal')}</h1>
   <label>${t('username')}<input id="u" autocomplete="username"></label>
   <label>${t('password')}<input id="p" type="password" autocomplete="current-password"></label>
   <div class="err" id="err"></div><button class="btn lg" id="go">${t('enter')}</button>

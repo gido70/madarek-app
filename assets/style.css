@@ -15,17 +15,21 @@ a{color:var(--teal3)}
 .hide{display:none!important}
 .ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
 
-/* top bar */
-.topbar{background:var(--teal);color:#fff;border-bottom:4px solid var(--gold);position:sticky;top:0;z-index:20}
-.topbar .wrap{display:flex;align-items:center;gap:12px;min-height:62px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-size:1.35em;font-weight:700}
-.brand img{width:36px;height:36px;border-radius:9px}
-.brand small{color:var(--gold2);font-weight:400;font-size:.62em;display:block;line-height:1.1}
-.topbar .sp{flex:1}
-.topbar .who{color:#dfe9ea;font-size:.88em}
-.pill{font:inherit;font-size:.85em;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;border-radius:30px;padding:4px 14px;cursor:pointer;text-decoration:none;white-space:nowrap}
+/* top bar: start = menus (right in Arabic, left in English), centre = logo, end = language */
+:root{--hh:146px}
+.topbar{background:var(--teal);color:#fff;border-bottom:4px solid var(--gold);position:sticky;top:0;z-index:20;height:var(--hh)}
+.topbar .wrap{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;height:100%}
+.tb-start{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-self:start}
+.tb-end{display:flex;gap:10px;align-items:center;justify-self:end}
+.logo-badge{display:block;background:#fff;border-radius:18px;padding:6px 10px;box-shadow:0 6px 20px rgba(0,0,0,.25);border:2px solid var(--gold);line-height:0}
+.logo-badge img{height:104px;width:auto;display:block}
+.topbar .who{color:#fff;font-size:1em;font-weight:700}
+.pill{font:inherit;font-size:1.05em;font-weight:700;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);color:#fff;border-radius:30px;padding:7px 20px;cursor:pointer;text-decoration:none;white-space:nowrap}
 .pill:hover{background:rgba(255,255,255,.18)}
 .pill.gold{background:var(--gold);border-color:var(--gold);color:#fff}
+.pill.lang{font-size:1.1em;padding:8px 24px}
+html[lang=en] .pill.lang{font-family:"Amiri",serif}
+html[lang=ar] .pill.lang{font-family:"Inter",sans-serif;font-size:1em}
 
 /* buttons & forms */
 .btn{font:inherit;font-size:.95em;border:1px solid var(--teal);background:var(--teal);color:#fff;border-radius:10px;padding:7px 16px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
@@ -53,7 +57,7 @@ textarea{width:100%;min-height:64px}
 .kpis span{color:var(--muted);font-size:.82em}
 
 /* tabs */
-.tabs{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:66px;z-index:15}
+.tabs{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:var(--hh);z-index:15}
 .tabs .wrap{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
 .tabs button{font:inherit;background:none;border:none;border-bottom:3px solid transparent;padding:11px 14px;color:var(--muted);cursor:pointer;white-space:nowrap}
 .tabs button.on{color:var(--teal);border-bottom-color:var(--gold);font-weight:700}
@@ -94,7 +98,7 @@ dialog .ft{padding:11px 18px;border-top:1px solid var(--line);display:flex;gap:8
 .login{max-width:430px;margin:50px auto;padding:0 16px}
 .login .card{padding:24px}
 .login h1{font-size:1.6em;text-align:center}
-.login .icon{display:block;margin:0 auto 10px;width:74px;height:74px;border-radius:18px}
+.login .icon{display:block;margin:0 auto 10px;width:150px;height:auto}
 .login label{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;color:var(--muted);font-size:.9em}
 .login .btn{width:100%;justify-content:center}
 .demo{background:#fdf7ea;border:1px dashed var(--gold);border-radius:10px;padding:8px 12px;font-size:.85em;margin-top:14px}
@@ -151,12 +155,10 @@ footer.site .wrap{display:flex;gap:18px;flex-wrap:wrap;justify-content:space-bet
 .bal{height:12px;background:#eef4f5;border-radius:8px;overflow:hidden;margin:6px 0}
 .bal i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--teal))}
 
-@media(max-width:480px){.brand small{display:none}.brand{font-size:1.15em}.pill{padding:3px 10px}}
+@media(max-width:600px){:root{--hh:84px}.logo-badge{border-radius:12px;padding:3px 6px}.logo-badge img{height:68px}.pill{font-size:.85em;padding:4px 11px}.pill.lang{font-size:.9em;padding:5px 12px}.tb-start{gap:5px}.topbar .wrap{gap:6px;padding:0 8px}.topbar .who{display:none}}
 @media(max-width:760px){
  .grid2{grid-template-columns:1fr}
  .hero{padding:40px 0 50px}.hero h1{font-size:2em}
- .topbar .who{display:none}
  html[lang=ar] body{font-size:18px}
- .tabs{top:62px}
 }
 @media print{.topbar,.tabs,.banner,.noprint,#installBar,.btn{display:none!important}.card{border:none;box-shadow:none}body{background:#fff}}

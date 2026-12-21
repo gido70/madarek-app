@@ -14,7 +14,7 @@ function render(){
 function loginView(){
   const title=PORTAL==='teacher'?t('teacherPortal'):t('studentPortal');
   const ex=PORTAL==='teacher'?db.teachers.slice(0,2):db.students.slice(0,2);
-  $('#view').innerHTML=`<div class="login"><div class="card"><img class="icon" src="icons/icon-192.png" alt=""><h1>${title}</h1>
+  $('#view').innerHTML=`<div class="login"><div class="card"><img class="icon" src="assets/logo.png" alt="Madarek"><h1>${title}</h1>
   <label>${t('code')}<input id="c" dir="ltr" placeholder="${PORTAL==='teacher'?'T-001':'S-001'}" autocomplete="username"></label>
   <label>${t('pin')}<input id="p" type="password" inputmode="numeric" dir="ltr" autocomplete="current-password"></label>
   <div class="err" id="err"></div><button class="btn lg" id="go">${t('enter')}</button>
