@@ -6,7 +6,7 @@ const isViewer=()=>auth&&auth.role==='assistant';
 const E='edit'; // css class hidden for viewers
 
 function shell(){
-  document.body.innerHTML=topbar(auth?`<span class="who">${esc(auth.name)} · ${t(auth.role)}</span><button class="pill" onclick="setAuth(null);location.reload()" data-i18n="logout"></button>`:`<a class="pill" href="index.html" data-i18n="home"></a>`)+
+  document.body.innerHTML=topbar(auth?`<span class="who">${esc(auth.name)} · ${t(auth.role)}</span><button class="pill" onclick="setAuth(null);location.reload()" data-i18n="logout"></button>`:``)+
   (auth?`<div class="banner"><div class="wrap">${isViewer()?'👁 '+t('viewerNote')+' · ':''}<span data-i18n="demoMode"></span></div></div>
   <nav class="tabs"><div class="wrap" id="tabs">${['dash','week','sessions','teachers','students','payments','requests','reports'].concat(isViewer()?[]:['settings']).map(v=>`<button data-v="${v}" class="${v===view?'on':''}">${t(v)}</button>`).join('')}</div></nav>
   <main class="app wrap" id="view"></main>`:`<div id="view"></div>`);

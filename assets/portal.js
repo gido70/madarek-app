@@ -5,7 +5,7 @@ let auth=getAuth();if(auth&&auth.role!==PORTAL)auth=null;
 const me=()=>PORTAL==='teacher'?T(auth.id):S(auth.id);
 
 function render(){
-  document.body.innerHTML=topbar(auth?`<span class="who">${esc(me()?.name||'')} · ${code(auth.id)}</span><button class="pill" onclick="setAuth(null);location.reload()" data-i18n="logout"></button>`:`<a class="pill" href="index.html" data-i18n="home"></a>`)+
+  document.body.innerHTML=topbar(auth?`<span class="who">${esc(me()?.name||'')} · ${code(auth.id)}</span><button class="pill" onclick="setAuth(null);location.reload()" data-i18n="logout"></button>`:``)+
    `<div class="banner"><div class="wrap" data-i18n="demoMode"></div></div><main class="app wrap" id="view"></main>`;
   applyLang();
   if(!auth||!me())return loginView();
