@@ -31,7 +31,7 @@ function card(s,teacherMode){
   ${s.topic?`<div class="muted">${t('taught')}: ${esc(s.topic)}</div>`:''}${s.notes?`<div class="muted">${t('teacherNotes')}: ${esc(s.notes)}</div>`:''}</div>
   ${s.homework?`<div class="muted">📝 ${t('homework')}: ${esc(s.homework)}</div>`:''}
   ${!teacherMode&&s.status==='done'?(s.rating?`<div class="muted">${t('yourRating')}: <span class="stars">${stars(s.rating)}</span></div>`:`<div class="rate">${t('rateLesson')}: ${[1,2,3,4,5].map(n=>`<button class="star" onclick="rate('${s.id}',${n})" aria-label="${n}">★</button>`).join('')}</div>`):''}
-  <div class="acts">${s.link&&canJoin(s)?`<a class="btn sm gold" href="${esc(s.link)}" target="_blank" rel="noopener">${t('join')}</a>`:''}
+  <div class="acts">${sessLink(s)&&canJoin(s)?`<a class="btn sm gold" href="${esc(sessLink(s))}" target="_blank" rel="noopener">${t('join')}</a>`:''}
   ${teacherMode&&s.status==='scheduled'?`<button class="btn sm" onclick="quick('${s.id}','done')">${t('markDone')}</button><button class="btn sm lt" onclick="quick('${s.id}','student_absent')">${t('markSA')}</button>`:''}
   ${teacherMode?`<button class="btn sm lt" onclick="attend('${s.id}')">${t('attendance')}</button>`:''}
   ${!teacherMode&&s.status==='scheduled'&&future&&!canJoin(s)?`<button class="btn sm lt" onclick="resched('${s.id}')">${t('resched')}</button>`:''}</div></div>`;
@@ -43,7 +43,7 @@ function hero(list,teacherMode){
   return `<div class="next ${open?'open':''}"><div class="nx-info"><span class="nx-lbl">${t('nextSession')}</span>
   <b class="nx-sub">${esc(n.subject)}</b><span>${dayName(n.date)} ${ltr(n.date.slice(5)+' · '+n.time+'–'+endTime(n))} · <bdi>${esc(other?.name||'')}</bdi></span>
   <span class="nx-cd">${open?(liveNow?t('live'):t('startsIn')+' '+countdown(n)):t('startsIn')+' '+countdown(n)}</span></div>
-  ${n.link?(open?`<a class="btn lg gold nx-btn" href="${esc(n.link)}" target="_blank" rel="noopener">▶ ${t('joinNow')}</a>`:`<span class="btn lg nx-btn off" aria-disabled="true">▶ ${t('joinNow')}</span><small class="nx-hint">${t('opensAt')}</small>`):''}</div>`;
+  ${sessLink(n)?(open?`<a class="btn lg gold nx-btn" href="${esc(sessLink(n))}" target="_blank" rel="noopener">▶ ${t('joinNow')}</a>`:`<span class="btn lg nx-btn off" aria-disabled="true">▶ ${t('joinNow')}</span><small class="nx-hint">${t('opensAt')}</small>`):''}</div>`;
 }
 setInterval(()=>{if(auth&&!document.querySelector('dialog[open]'))render()},60000);
 

@@ -44,10 +44,20 @@ function dash(){
   const np=db.payments.filter(p=>p.status==='pending').length;if(np)al.unshift(['am',`${t('pendingPays')}: <b>${np}</b> — <a href="#" onclick="view='payments';render();return false">${LANG==='ar'?'افتح':'Open'}</a>`]);
   const nr=db.leads.filter(x=>x.status==='new').length+db.requests.filter(x=>x.status==='new').length;if(nr)al.unshift(['am',`${t('requests')}: <b>${nr}</b> ${t('newReq')} — <a href="#" onclick="view='requests';render();return false">${LANG==='ar'?'افتح':'Open'}</a>`]);
   const od=db.sessions.filter(isOverdue);if(od.length)al.push(['',`${od.length} ${t('aOverdue')}. <a href="#" onclick="sf.st='overdue';view='sessions';render();return false">${t('recordNow')}</a>`]);
-  $('#view').innerHTML=`<div class="kpis"><div><b>${db.teachers.filter(x=>x.active!==false).length}</b><span>${t('activeTeachers')}</span></div><div><b>${db.students.filter(x=>x.active!==false).length}</b><span>${t('activeStudents')}</span></div><div><b>${done.length}</b><span>${t('doneMonth')}</span></div><div><b>${fmtH(mins)}</b><span>${t('hoursMonth')}</span></div><div><b class="${att>=85?'good':'bad'}">${att}%</b><span>${t('attRate')}</span></div></div>
+  const ws0=weekStart(todayISO()),pk=peakOf(db.sessions.filter(x=>inWeek(x,ws0))),nr0=db.settings.rooms.length;
+  $('#view').innerHTML=`<div class="kpis"><div><b class="${pk>=nr0?'bad':''}">${pk} / ${nr0}</b><span>${t('peakWeek')}</span></div><div><b>${db.teachers.filter(x=>x.active!==false).length}</b><span>${t('activeTeachers')}</span></div><div><b>${db.students.filter(x=>x.active!==false).length}</b><span>${t('activeStudents')}</span></div><div><b>${done.length}</b><span>${t('doneMonth')}</span></div><div><b>${fmtH(mins)}</b><span>${t('hoursMonth')}</span></div><div><b class="${att>=85?'good':'bad'}">${att}%</b><span>${t('attRate')}</span></div></div>
+  ${controlRoom()}
   <div class="card"><h2>${t('todaySessions')} (${today.length})</h2>${today.length?sessTable(today):`<p class="muted">${t('noToday')}</p>`}<button class="btn ${E}" onclick="editSession()">${t('newSession')}</button></div>
   <div class="card"><h2>${t('alerts')} (${al.length})</h2>${al.length?al.map(a=>`<div class="alert ${a[0]}">${a[1]}</div>`).join(''):`<p class="muted">${t('noAlerts')}</p>`}</div>`;
 }
+
+function controlRoom(){const now=Date.now();const l=db.sessions.filter(x=>x.status==='scheduled'&&endAt(x)>now&&startAt(x)-now<=60*60000).sort((a,b)=>startAt(a)-startAt(b));
+  const row=x=>{const live=startAt(x)<=now,late=live&&now-startAt(x)>5*60000&&!x.teacherIn,r=roomOf(x);
+    return`<div class="cr ${late?'cr-late':live?'cr-live':''}"><div><b>${ltr(x.time)}</b> ${live?`<span class="st st-done">${t('live')}</span>`:`<span class="st">${t('soon')}</span>`} ${code(x.id)} · ${esc(x.subject)}<br><span class="muted">${esc((T(x.teacherId)||{}).name)} ↔ ${esc((S(x.studentId)||{}).name)} · ${t('roomT')}: <b>${esc(r?r.name:'—')}</b></span>${late?`<div class="bad"><b>⚠ ${t('late')}</b></div>`:''}</div>
+    <div class="cr-acts ${E}"><label class="chk"><input type="checkbox" ${x.teacherIn?'checked':''} onchange="crMark('${x.id}','teacherIn',this.checked)"> ${t('tIn')}</label><label class="chk"><input type="checkbox" ${x.studentIn?'checked':''} onchange="crMark('${x.id}','studentIn',this.checked)"> ${t('sIn')}</label>${sessLink(x)?`<a class="btn sm lt" href="${esc(sessLink(x))}" target="_blank" rel="noopener">Zoom</a>`:''}</div></div>`};
+  return`<div class="card"><h2>🎛 ${t('control')} (${l.length})</h2>${l.length?l.map(row).join(''):`<p class="muted">${t('nothingNow')}</p>`}</div>`}
+function crMark(id,k,v){if(isViewer())return;const x=db.sessions.find(s=>s.id===id);x[k]=v;save();render()}
+setInterval(()=>{if(auth&&view==='dash'&&!document.querySelector('dialog[open]'))render()},60000);
 
 /* ---------- sessions ---------- */
 function sessTable(list){
@@ -83,7 +93,8 @@ function editSession(id){
   <label>${t('subject')}<input id="s_sub" value="${esc(s.subject)}"></label><label>${t('topic')}<input id="s_topic" value="${esc(s.topic)}"></label>
   <label>${t('date')}<input type="date" id="s_date" value="${s.date}"></label><label>${t('startTime')}<input type="time" id="s_time" value="${s.time}"></label>
   <label>${t('durMin')}<input type="number" min="15" step="5" id="s_dur" value="${s.duration}"></label><label>${t('status')}<select id="s_st">${stOpts(s.status)}</select></label>
-  <label class="full">${t('linkL')}<input id="s_link" dir="ltr" value="${esc(s.link)}"></label>
+  <label>${t('roomT')}<select id="s_room"><option value="">${t('autoRoom')}</option>${db.settings.rooms.map(r=>`<option value="${r.id}" ${s.roomId===r.id?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label>
+  <label>${t('linkL')}<input id="s_link" dir="ltr" value="${esc(s.link)}" placeholder="${LANG==='ar'?'اختياري — يُستخدم رابط الغرفة':'optional — room link is used'}"></label>
   ${id?'':`<label>${t('repeat')}<input type="number" min="1" max="52" id="s_rep" value="1"></label>`}
   <label class="full">${t('notes')}<textarea id="s_notes">${esc(s.notes)}</textarea></label></div><div class="warnbox" id="s_warn"></div>`,[
   [t('save'),'',()=>{const n={teacherId:val('s_t'),studentId:val('s_s'),subject:val('s_sub'),topic:val('s_topic'),date:val('s_date'),time:val('s_time'),duration:+val('s_dur')||60,status:val('s_st'),link:val('s_link'),notes:val('s_notes')};
@@ -93,6 +104,8 @@ function editSession(id){
       if(b.left-fut<need){w0.style.display='block';w0.dataset.bal='1';w0.textContent=t('noBalanceBlock')+' ('+t('left')+': '+fmtH(Math.max(0,b.left-fut))+') '+t('saveAnyway');return}}
     const cl=items.flatMap(it=>conflicts(it,id)),w=$('#s_warn');
     if(cl.length&&w.dataset.ok!=='1'){w.style.display='block';w.dataset.ok='1';w.textContent=t('conflict')+': '+cl.map(c=>c.id+' ('+c.date+' '+c.time+')').join(', ')+'. '+t('saveAnyway');return}
+    const rsel=val('s_room');for(const it of items){if(it.status==='cancelled')continue;let r=rsel?db.settings.rooms.find(x=>x.id===rsel):freeRoom(it,id);if(r&&rsel){const clash=db.sessions.some(x=>x.id!==id&&x.roomId===r.id&&x.status!=='cancelled'&&overlap(x,it)&&!items.includes(x));if(clash)r=null}
+      if(!r){const w=$('#s_warn');w.style.display='block';w.textContent=t('noRoomFree')+' ('+it.date+' '+it.time+')';return}it.roomId=r.id}
     if(id)Object.assign(s,n);else items.forEach(it=>db.sessions.push({id:nextId('L'),...it,teacherIn:false,studentIn:false,actualMin:'',createdAt:new Date().toISOString(),createdBy:auth.user}));
     save();closeDlg();render()}],
   ...(id?[[t('del'),'red',()=>{if(confirm(t('confirmDel'))){db.sessions=db.sessions.filter(x=>x.id!==id);save();closeDlg();render()}}]]:[]),[t('cancel'),'lt',closeDlg]]);
@@ -260,6 +273,9 @@ function settings(){
   ${db.settings.packages.map((k,i)=>`<tr><td><input id="kn${i}" value="${esc(k.name)}" style="min-width:220px"></td><td><input type="number" id="kh${i}" value="${k.hours}" style="width:80px"></td><td><input type="number" id="kp${i}" value="${k.price}" style="width:100px"></td><td><input type="number" id="kw${i}" value="${k.weeks}" style="width:80px"></td><td><select id="kt${i}">${['single','pack','sub','course'].map(x=>`<option value="${x}" ${k.type===x?'selected':''}>${t(x)}</option>`).join('')}</select></td><td><input type="number" min="1" id="ki${i}" value="${k.inst||1}" style="width:70px"></td><td><button class="btn sm red" onclick="db.settings.packages.splice(${i},1);save();render()">✕</button></td></tr>`).join('')}</table></div>
   <div class="row"><button class="btn lt" onclick="db.settings.packages.push({id:'K'+Date.now(),type:'pack',name:'',hours:10,price:0,weeks:6,inst:1});render()">+ ${t('packages')}</button><button class="btn" onclick="savePaySettings()">${t('save')}</button></div></div>
   <div class="card"><h2>${t('contact')}</h2><div class="row"><label>${t('waNumber')}<input id="wa" dir="ltr" value="${esc(db.settings.whatsapp||'')}" placeholder="9715XXXXXXXX"></label><button class="btn" onclick="db.settings.whatsapp=val('wa').replace(/\\D/g,'');save();alert(t('saved'))">${t('save')}</button></div></div>
+  <div class="card"><h2>${t('rooms')} (${db.settings.rooms.length})</h2><p class="muted">${t('roomsNote')}</p><div class="tw"><table><tr><th>${t('roomName')}</th><th>${t('roomLink')}</th><th></th></tr>
+  ${db.settings.rooms.map((r,i)=>`<tr><td><input id="rn${i}" value="${esc(r.name)}"></td><td><input id="rl${i}" dir="ltr" value="${esc(r.link)}" placeholder="https://zoom.us/j/…?pwd=…" style="min-width:320px"></td><td><button class="btn sm red" onclick="if(db.sessions.some(x=>x.roomId==='${r.id}'&&x.status==='scheduled')){alert('${t('hasSessions')}');return}db.settings.rooms.splice(${i},1);save();render()">✕</button></td></tr>`).join('')}</table></div>
+  <div class="row"><button class="btn lt" onclick="db.settings.rooms.push({id:'R'+Date.now(),name:'${LANG==='ar'?'غرفة':'Room'} '+(db.settings.rooms.length+1),link:''});save();render()">${t('addRoom')}</button><button class="btn" onclick="db.settings.rooms.forEach((r,i)=>{r.name=val('rn'+i)||r.name;r.link=val('rl'+i)});save();alert(t('saved'))">${t('save')}</button></div></div>
   <div class="card"><h2>${t('accounts')}</h2><div class="tw"><table><tr><th>${t('username')}</th><th>${t('password')}</th><th>${t('status')}</th><th>${t('name')}</th></tr>
   ${db.settings.users.map((u,i)=>`<tr><td>${ltr(u.user)}</td><td><input id="pw${i}" dir="ltr" value="${esc(u.pass)}"></td><td>${t(u.role)}</td><td><input id="nm${i}" value="${esc(u.name)}"></td></tr>`).join('')}</table></div><button class="btn" onclick="saveUsers()">${t('save')}</button></div>
   <div class="card"><h2>${t('demoData')}</h2><div class="row"><button class="btn lt" onclick="if(confirm('${t('loadDemo')}?')){seed();render()}">${t('loadDemo')}</button><button class="btn red" onclick="if(confirm(t('wipeQ'))&&confirm(t('confirmDel'))){const u=db.settings.users;db=blank();db.settings.users=u;save();render()}">${t('wipe')}</button></div></div>`;
