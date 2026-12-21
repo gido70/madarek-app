@@ -12,7 +12,7 @@ function shell(){
   <main class="app wrap" id="view"></main>`:`<div id="view"></div>`);
   document.body.classList.toggle('viewer',isViewer());
   applyLang();
-  document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{view=b.dataset.v;render()});
+  document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{if(view!==b.dataset.v){view=b.dataset.v;history.pushState({v:view},'')}render();scrollTo(0,0)});
 }
 function render(){
   shell();
@@ -268,4 +268,6 @@ function settings(){
 }
 function saveUsers(){db.settings.users.forEach((u,i)=>{u.pass=val('pw'+i)||u.pass;u.name=val('nm'+i)||u.name});save();alert(t('saved'))}
 
+history.replaceState({v:view},'');
+window.addEventListener('popstate',e=>{view=(e.state&&e.state.v)||'dash';render()});
 render();

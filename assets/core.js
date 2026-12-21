@@ -2,7 +2,7 @@
    Replace the DB functions (load/save) with Supabase calls in phase 2. */
 'use strict';
 /* App version: bump on every release and add an entry to CHANGELOG.md */
-const APP_VERSION='1.7.0';
+const APP_VERSION='1.8.0';
 const KEY='madarek_db_v2';
 
 /* ================= i18n ================= */
@@ -179,8 +179,24 @@ function topbar(extra){
   return `<header class="topbar"><div class="wrap">
   <div class="tb-start">${extra||''}<button class="pill" id="installBtn" hidden data-i18n="install"></button></div>
   <a class="logo-badge" href="index.html" aria-label="Madarek"><img src="assets/logo.png" alt="مدارك Madarek"></a>
-  <div class="tb-end"><button class="pill gold lang" onclick="toggleLang()" data-i18n="lang"></button></div></div></header>`;
+  <div class="tb-end"><button class="pill gold lang" onclick="toggleLang()" data-i18n="lang"></button></div></div></header>`+updBar()+backBar();
 }
+
+/* ================= back navigation + update check (v1.8.0) ================= */
+const isHome=()=>/\/(index\.html)?$/.test(location.pathname);
+function backBar(){if(isHome())return'';return`<div class="backbar"><div class="wrap"><button class="backbtn" onclick="goBack()" data-ar="→ رجوع" data-en="← Back"></button><a class="homebtn" href="index.html" data-ar="الرئيسية" data-en="Home"></a><span class="ver">v${APP_VERSION}</span></div></div>`}
+function goBack(){const sameOrigin=document.referrer&&new URL(document.referrer).origin===location.origin;
+  if((history.state&&history.state.v&&history.state.v!=='dash')||(sameOrigin&&history.length>1))history.back();else location.href='index.html'}
+let NEW_VER=null;
+function updBar(){return NEW_VER?`<div class="updbar"><div class="wrap"><span>🔄 ${LANG==='ar'?'نسخة جديدة متاحة':'A new version is available'}: <b class="ltr">v${NEW_VER}</b> (${LANG==='ar'?'لديك':'you have'} <span class="ltr">v${APP_VERSION}</span>)</span><button class="btn gold" onclick="doUpdate()">${LANG==='ar'?'تحديث الآن':'Update now'}</button></div></div>`:''}
+async function doUpdate(){try{if(window.caches){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}location.reload()}
+async function checkVersion(auto){if(!location.protocol.startsWith('http'))return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).version;
+  if(v&&v!==APP_VERSION){const busy=document.querySelector('dialog[open]')||['INPUT','TEXTAREA','SELECT'].includes((document.activeElement||{}).tagName);
+    if(auto&&!busy&&sessionStorage.getItem('madarek_upd')!==v){sessionStorage.setItem('madarek_upd',v);return doUpdate()}
+    if(NEW_VER!==v){NEW_VER=v;const h=document.querySelector('header.topbar');if(h&&!document.querySelector('.updbar')){h.insertAdjacentHTML('afterend',updBar())}}}}catch(e){}}
+setTimeout(()=>checkVersion(true),800); // do not wait for fonts/images
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkVersion(true)});
+setInterval(()=>checkVersion(false),10*60*1000);
 
 /* ================= PWA ================= */
 let deferredPrompt=null;
