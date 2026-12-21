@@ -66,7 +66,8 @@ function teacherView(){
   <div class="card"><h2>${t('myUpcoming')}</h2>${up.length?up.map(s=>card(s,true)).join(''):`<p class="muted">${t('noUpcoming')}</p>`}</div>
   <div class="card"><h2>${t('myHistory')}</h2>${hist.length?hist.map(s=>card(s,true)).join(''):`<p class="muted">${t('none')}</p>`}</div>
   <div class="card"><h2>${t('myStudents')}</h2><div class="tw"><table><tr><th>${t('codeH')}</th><th>${t('name')}</th><th>${t('grade')}</th><th>${t('curriculum')}</th><th>${t('notes')}</th></tr>${studs.map(s=>`<tr><td>${code(s.id)}</td><td>${esc(s.name)}</td><td>${esc(s.grade)}</td><td>${esc(s.curriculum)}</td><td class="wrapc">${esc(s.notes)}</td></tr>`).join('')}</table></div>
-  <p class="muted">🛡 ${t('safeguard')}</p></div>`;
+  <p class="muted">🛡 ${t('safeguard')}</p></div>
+  <div class="card"><h2>📘 ${t('coursePlan')}</h2>${studs.map(st=>`<h3>${esc(st.name)} ${code(st.id)} <button class="btn sm lt" onclick="editPlan('${st.id}',null,'${x.id}')">${t('newPlan')}</button></h3>${planHTML({...st,plans:(st.plans||[]).filter(p=>p.teacherId===x.id)},true)}`).join('')}</div>`;
 }
 function quick(id,st){const s=db.sessions.find(x=>x.id===id);if(!s||s.teacherId!==auth.id)return;s.status=st;s.teacherIn=true;s.studentIn=st==='done';if(st==='done'&&!s.actualMin)s.actualMin=s.duration;s.recordedAt=new Date().toISOString();s.recordedBy=auth.id;save();render()}
 function attend(id){
@@ -90,6 +91,7 @@ function studentView(){
   <div class="kpis"><div><b class="${b.left<=120?'bad':'good'}">${fmtH(b.left)}</b><span>${t('balance')}</span></div><div><b>${done}</b><span>${t('done')}</span></div><div><b class="${pct>=85?'good':'bad'}">${pct}%</b><span>${t('attRate')}</span></div><div><b>${up.length}</b><span>${t('upcoming')}</span></div></div>
   <div class="card"><h3>${t('balance')}: ${fmtH(b.left)} / ${fmtH(b.bought)}</h3><div class="bal"><i style="width:${pctBal}%"></i></div>${b.left<=120?`<div class="alert am">${t('lowBalWarn')}</div>`:''}</div>
   <div class="card"><h2>${t('upcoming')}</h2>${up.length?up.map(s=>card(s,false)).join(''):`<p class="muted">${t('noUpcoming')}</p>`}<p class="muted">${t('cancelPolicy')}</p></div>
+  ${(x.plans||[]).length?`<div class="card"><h2>📘 ${t('coursePlan')}</h2>${planHTML(x,false)}</div>`:''}
   <div class="card"><h2>💳 ${t('buyHours')}</h2><p class="muted">${t('payPolicy')}</p><button class="btn gold lg" onclick="payDlg()">${t('buyHours')}</button>
   ${(()=>{const ps=db.payments.filter(p=>p.studentId===x.id).slice(-5).reverse();return ps.length?`<div class="tw" style="margin-top:12px"><table><tr><th>${t('date')}</th><th>${t('hours')}</th><th>${t('amount')}</th><th>${t('method')}</th><th>${t('status')}</th></tr>${ps.map(p=>`<tr><td>${ltr(p.date)}</td><td>${p.hours} ${t('hr')}</td><td>${num(p.amount)} AED</td><td>${t(p.method)}</td><td>${t(p.status)}</td></tr>`).join('')}</table></div>`:''})()}</div>
 
@@ -108,7 +110,7 @@ render();
 /* ---------- parent payment (v1.6.0) ---------- */
 let selPkg=null;
 function payDlg(){const ks=db.settings.packages,bk=db.settings.bank;selPkg=selPkg||(ks[1]||ks[0]||{}).id;
-  const body=()=>`<p class="muted">${t('choosePkg')}</p><div class="pkgs">${ks.map(k=>`<button class="pkg ${k.id===selPkg?'on':''}" onclick="selPkg='${k.id}';$('#dlgB').innerHTML=window._pb()">${esc(k.name)}<b>${num(k.price)} AED</b><span class="muted">${k.hours} ${t('hoursWord')} · ${k.weeks} ${t('weeksWord')} · ${num(k.price/k.hours)} ${t('perHour')}</span></button>`).join('')}</div>
+  const body=()=>`<p class="muted">${t('choosePkg')}</p><div class="pkgs">${ks.map(k=>{const n=k.inst||1,best=k.price/k.hours===Math.min(...ks.map(z=>z.price/z.hours));return`<button class="pkg ${k.id===selPkg?'on':''}" onclick="selPkg='${k.id}';$('#dlgB').innerHTML=window._pb()"><span class="tagt">${t(k.type||'pack')}${best?' · ⭐ '+t('bestValue'):''}</span>${esc(k.name)}<b>${num(k.price)} AED</b><span class="muted">${k.hours} ${t('hoursWord')} · ${num(k.price/k.hours)} ${t('perHour')}${n>1?`<br>${n} ${t('instOf')} ${num(k.price/n)} AED`:''}</span></button>`}).join('')}</div>
   <h3>${t('payCard')}</h3>${db.settings.payLink?`<p><button class="btn gold lg" onclick="payCard()">${t('payCard')}</button></p>`:`<p class="muted">${t('noPayLink')}</p>`}
   <h3>${t('payBank')}</h3><div class="bankbox">${bk.iban?`${t('bankName')}: <b>${esc(bk.name)}</b><br>${t('accHolder')}: <b>${esc(bk.holder)}</b><br>${t('iban')}: <b class="ltr">${esc(bk.iban)}</b>`:'—'}</div>
   <label style="display:flex;flex-direction:column">${t('transferRef')}<input id="p_ref" dir="ltr"></label>
@@ -117,6 +119,6 @@ function payDlg(){const ks=db.settings.packages,bk=db.settings.bank;selPkg=selPk
   window._pb=body;
   openDlg(t('buyHours'),body(),[[t('sentTransfer'),'',()=>{if(!val('p_ref')){$('#p_ref').focus();return}pend('bank',val('p_ref'))}],[t('cancel'),'lt',closeDlg]]);
 }
-function pend(method,ref){const k=db.settings.packages.find(x=>x.id===selPkg);if(!k)return;db.payments.push({id:nextPay(),studentId:me().id,pkg:k.id,hours:k.hours,amount:k.price,method,ref:ref||'',status:'pending',date:todayISO(),by:'parent'});save();
+function pend(method,ref){const k=db.settings.packages.find(x=>x.id===selPkg);if(!k)return;const n=k.inst||1;db.payments.push({id:nextPay(),studentId:me().id,pkg:k.id,hours:Math.round(k.hours/n*10)/10,amount:Math.round(k.price/n),inst:n>1?'1/'+n:'',method,ref:ref||'',status:'pending',date:todayISO(),by:'parent'});save();
   $('#dlgB').innerHTML=`<p><b>✓ ${t('payPending')}</b></p>`;$('#dlgF').innerHTML=`<button class="btn" onclick="closeDlg();render()">OK</button>`}
 function payCard(){const k=db.settings.packages.find(x=>x.id===selPkg);if(!k)return;window.open(db.settings.payLink,'_blank','noopener');pend('card','')}

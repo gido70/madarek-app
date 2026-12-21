@@ -2,7 +2,7 @@
    Replace the DB functions (load/save) with Supabase calls in phase 2. */
 'use strict';
 /* App version: bump on every release and add an entry to CHANGELOG.md */
-const APP_VERSION='1.6.1';
+const APP_VERSION='1.7.0';
 const KEY='madarek_db_v2';
 
 /* ================= i18n ================= */
@@ -99,14 +99,16 @@ Object.assign(I18N.ar,{payments:'المدفوعات',buyHours:'اشترك أو �
  confirm:'تأكيد',reject:'رفض',method:'الطريقة',amount:'المبلغ',ref:'المرجع',card:'بطاقة',bank:'تحويل',cash:'نقدي',recordPayment:'تسجيل دفعة',pendingPays:'مدفوعات بانتظار التأكيد',payLog:'سجل المدفوعات',
  weeklyStatement:'الكشف الأسبوعي للمعلمين',weekOf:'أسبوع يبدأ',markPaid:'تم التحويل',paidOn:'حُوّل في',unpaid:'غير محوّل',totalDue:'إجمالي المستحق',totalIn:'إجمالي المحصّل',
  saTeacherPct:'نسبة أجر المعلم عند غياب الطالب أو إلغائه المتأخر (%)',payPolicy:'الدفع مقدّماً. لا تُجدول حصة بلا رصيد. التأجيل مجاني قبل 12 ساعة، وبعدها تُخصم الحصة.',noPayLink:'لم تضف الإدارة رابط الدفع بعد. استخدم التحويل البنكي.',
- myWeek:'مستحقاتي هذا الأسبوع',perHour:'للساعة',hoursWord:'ساعات',weeksWord:'أسابيع',noBalanceBlock:'رصيد الطالب لا يكفي لهذه الحصة. سجّل دفعة أولاً.',payNoteW:'تُحوّل المستحقات كل أحد عن الأسبوع السابق، بعد مهلة 48 ساعة للاعتراضات.',choosePkg:'اختر الباقة',sentTransfer:'حوّلت المبلغ — أرسل'});
+ myWeek:'مستحقاتي هذا الأسبوع',perHour:'للساعة',hoursWord:'ساعات',weeksWord:'أسابيع',noBalanceBlock:'رصيد الطالب لا يكفي لهذه الحصة. سجّل دفعة أولاً.',payNoteW:'تُحوّل المستحقات كل أحد عن الأسبوع السابق، بعد مهلة 48 ساعة للاعتراضات.',choosePkg:'اختر الباقة',sentTransfer:'حوّلت المبلغ — أرسل',single:'حصة مفردة',pack:'باقة',sub:'اشتراك شهري',course:'خطة مقرر كاملة',type:'النوع',installments:'عدد الدفعات',instOf:'دفعات ×',payFirst:'تدفع الآن الدفعة الأولى',bestValue:'الأوفر',
+ coursePlan:'خطة المقرر',newPlan:'+ خطة مقرر',planSubject:'المادة / المقرر',planTotal:'عدد الحصص اللازمة',units:'الوحدات (وحدة في كل سطر، ويمكن كتابة عدد حصصها بعد |)',sessionsDone:'حصة منفّذة من',unitsDone:'وحدات منتهية',remainingS:'حصص متبقية لإنهاء المقرر',balanceCovers:'الرصيد يغطي',sessionsWord:'حصص',needMore:'يلزم شراء',toFinish:'لإنهاء المقرر',covered:'الرصيد يكفي لإنهاء المقرر ✓',noPlan:'لا توجد خطة مقرر بعد.'});
 Object.assign(I18N.en,{payments:'Payments',buyHours:'Subscribe or buy hours',packages:'Packages',pkgName:'Package name',price:'Price (AED)',validWeeks:'Valid (weeks)',subscription:'Monthly subscription',hourPack:'Hours pack',
  payCard:'Pay by card / Apple Pay / Google Pay',payBank:'Bank transfer',bankDetails:'Bank details',bankName:'Bank',accHolder:'Account holder',iban:'IBAN',payLink:'Payment link (Ziina / Stripe / Telr)',
  transferRef:'Transaction or reference number',sendReceiptWA:'Send the receipt photo on WhatsApp',payPending:'Payment recorded. Hours are added once the admin confirms it.',pending:'Pending',confirmed:'Confirmed',rejected:'Rejected',
  confirm:'Confirm',reject:'Reject',method:'Method',amount:'Amount',ref:'Reference',card:'Card',bank:'Transfer',cash:'Cash',recordPayment:'Record payment',pendingPays:'Payments awaiting confirmation',payLog:'Payments log',
  weeklyStatement:'Weekly tutor statement',weekOf:'Week starting',markPaid:'Mark paid',paidOn:'Paid on',unpaid:'Not paid',totalDue:'Total due',totalIn:'Total collected',
  saTeacherPct:'Tutor pay on student absence or late cancellation (%)',payPolicy:'Payment in advance. No session is booked without balance. Rescheduling is free up to 12 hours before; after that the session is charged.',noPayLink:'The admin has not added a payment link yet. Please use bank transfer.',
- myWeek:'My earnings this week',perHour:'per hour',hoursWord:'hours',weeksWord:'weeks',noBalanceBlock:'The student balance does not cover this session. Record a payment first.',payNoteW:'Earnings are transferred every Sunday for the previous week, after a 48-hour window for corrections.',choosePkg:'Choose a package',sentTransfer:'I have transferred — send'});
+ myWeek:'My earnings this week',perHour:'per hour',hoursWord:'hours',weeksWord:'weeks',noBalanceBlock:'The student balance does not cover this session. Record a payment first.',payNoteW:'Earnings are transferred every Sunday for the previous week, after a 48-hour window for corrections.',choosePkg:'Choose a package',sentTransfer:'I have transferred — send',single:'Single session',pack:'Pack',sub:'Monthly subscription',course:'Full course plan',type:'Type',installments:'Instalments',instOf:'payments ×',payFirst:'You pay the first instalment now',bestValue:'Best value',
+ coursePlan:'Course plan',newPlan:'+ Course plan',planSubject:'Subject / course',planTotal:'Sessions needed',units:'Units (one per line; add | and its number of sessions)',sessionsDone:'sessions done of',unitsDone:'units completed',remainingS:'sessions left to finish the course',balanceCovers:'The balance covers',sessionsWord:'sessions',needMore:'Buy',toFinish:'more to finish the course',covered:'The balance covers the rest of the course ✓',noPlan:'No course plan yet.'});
 let LANG=localStorage.getItem('madarek_lang')||((navigator.language||'').startsWith('ar')?'ar':'ar');
 {const q=new URLSearchParams(location.search).get('lang');if(q==='ar'||q==='en'){LANG=q;localStorage.setItem('madarek_lang',q)}}
 const t=k=>(I18N[LANG]&&I18N[LANG][k])??(I18N.ar[k]??k);
@@ -120,7 +122,7 @@ function applyLang(){
 function toggleLang(){LANG=LANG==='ar'?'en':'ar';localStorage.setItem('madarek_lang',LANG);applyLang();if(typeof render==='function')render()}
 
 /* ================= data ================= */
-const DEFAULT_PKGS=()=>[{id:'K1',type:'sub',name:'اشتراك 4 حصص / 4 أسابيع',hours:4,price:560,weeks:4},{id:'K2',type:'sub',name:'اشتراك 8 حصص / 4 أسابيع',hours:8,price:1080,weeks:4},{id:'K3',type:'sub',name:'اشتراك 12 حصة / 4 أسابيع',hours:12,price:1560,weeks:4},{id:'K4',type:'pack',name:'باقة IELTS / SAT — 10 ساعات',hours:10,price:1700,weeks:6},{id:'K5',type:'pack',name:'باقة IELTS / SAT — 20 ساعة',hours:20,price:3300,weeks:10}];
+const DEFAULT_PKGS=()=>[{id:'K1',type:'single',name:'حصة مفردة',hours:1,price:180,weeks:2,inst:1},{id:'K2',type:'pack',name:'باقة 4 حصص',hours:4,price:640,weeks:4,inst:1},{id:'K3',type:'sub',name:'اشتراك 8 حصص / 4 أسابيع',hours:8,price:1120,weeks:4,inst:1},{id:'K4',type:'sub',name:'اشتراك 12 حصة / 4 أسابيع',hours:12,price:1560,weeks:4,inst:1},{id:'K5',type:'course',name:'خطة مقرر كاملة — 24 حصة',hours:24,price:2880,weeks:16,inst:3},{id:'K6',type:'pack',name:'باقة IELTS / SAT — 10 ساعات',hours:10,price:1700,weeks:6,inst:1}];
 function blank(){return{teachers:[],students:[],sessions:[],leads:[],requests:[],payments:[],payouts:[],seq:{T:0,S:0,L:0},
   settings:{chargeAbsent:true,payOnSA:false,saTeacherPct:50,payLink:'',bank:{name:'',holder:'',iban:''},packages:DEFAULT_PKGS(),whatsapp:'',users:[{user:'admin',pass:'admin123',role:'manager',name:'المدير / Manager'},{user:'partner',pass:'view123',role:'assistant',name:'المساعد / Assistant'}]}}}
 let db=load();
@@ -202,10 +204,28 @@ function seed(){
 }
 if(!db){db=blank();seed()}
 db.leads=db.leads||[];db.requests=db.requests||[];db.payments=db.payments||[];db.payouts=db.payouts||[];
-if(!db.settings.packages)db.settings.packages=DEFAULT_PKGS();if(db.settings.saTeacherPct==null)db.settings.saTeacherPct=db.settings.payOnSA?100:50;if(!db.settings.bank)db.settings.bank={name:'',holder:'',iban:''};
+if(!db.settings.packages||!db.settings.pkgV){db.settings.packages=DEFAULT_PKGS();db.settings.pkgV=2;save()}if(db.settings.saTeacherPct==null)db.settings.saTeacherPct=db.settings.payOnSA?100:50;if(!db.settings.bank)db.settings.bank={name:'',holder:'',iban:''};
 /* demo: give existing students an opening payment record once */
 if(!db.settings.payDemo){db.students.forEach((x,i)=>{if(+x.hoursPurchased&&!db.payments.some(p=>p.studentId===x.id))db.payments.push({id:'P-'+String(db.payments.length+1).padStart(4,'0'),studentId:x.id,pkg:'',hours:+x.hoursPurchased,amount:+x.hoursPurchased*130,method:i%2?'bank':'card',ref:'DEMO',status:'confirmed',date:todayISO(),by:'demo',applied:true})});
  if(db.students[1])db.payments.push({id:'P-'+String(db.payments.length+1).padStart(4,'0'),studentId:db.students[1].id,pkg:'K2',hours:8,amount:1080,method:'bank',ref:'FT2612218841',status:'pending',date:todayISO(),by:'parent'});db.settings.payDemo=true;save()}
+/* ---- course plan (v1.7.0) ---- */
+if(!db.settings.planDemo){const st=db.students[0];if(st&&!st.plans){const f=db.sessions.filter(x=>x.studentId===st.id).sort((a,b)=>a.date.localeCompare(b.date))[0];st.plans=[{id:'C'+Date.now(),subject:'فيزياء — المسار المتقدم، الفصل الثاني',teacherId:f?f.teacherId:'T-001',start:f?f.date:todayISO(),total:24,units:[['الحركة في بعدين',4,0],['قوانين نيوتن',4,0],['الشغل والطاقة',4,0],['الزخم والتصادمات',4,0],['الحركة الدائرية',4,0],['مراجعة وامتحانات سابقة',4,0]].map(([n,c,d])=>({n,c,done:!!d}))}]}db.settings.planDemo=true;save()}
+function planStats(st,p){const done=db.sessions.filter(x=>x.studentId===st.id&&x.teacherId===p.teacherId&&x.date>=p.start&&x.status==='done').length;const b=studentBalance(st.id);
+  const fut=db.sessions.filter(x=>x.studentId===st.id&&x.status==='scheduled').length;const left=Math.max(0,p.total-done);const cover=Math.floor(Math.max(0,b.left)/60);return{done,left,cover,pct:Math.min(100,Math.round(done/p.total*100)),ud:p.units.filter(u=>u.done).length}}
+function planHTML(st,canEdit){const ps=st.plans||[];if(!ps.length)return canEdit?`<p class="muted">${t('noPlan')}</p>`:'';
+  return ps.map(p=>{const k=planStats(st,p);return`<div class="plan"><div class="plan-h"><b>📘 ${esc(p.subject)}</b>${canEdit?` <button class="btn sm lt" onclick="editPlan('${st.id}','${p.id}')">${t('edit')}</button>`:''}</div>
+  <div class="bal"><i style="width:${k.pct}%"></i></div><p><b>${k.done}</b> ${t('sessionsDone')} <b>${p.total}</b> · <b>${k.ud}/${p.units.length}</b> ${t('unitsDone')}</p>
+  <ol class="units">${p.units.map((u,i)=>`<li class="${u.done?'ok':''}">${canEdit?`<label class="chk"><input type="checkbox" ${u.done?'checked':''} onchange="toggleUnit('${st.id}','${p.id}',${i},this.checked)"> `:''}${u.done?'✓ ':''}${esc(u.n)}${u.c?` <span class="muted">(${u.c})</span>`:''}${canEdit?'</label>':''}</li>`).join('')}</ol>
+  <div class="alert ${k.cover>=k.left?'ok':'am'}">${k.left} ${t('remainingS')} · ${k.cover>=k.left?t('covered'):`${t('balanceCovers')} ${k.cover} ${t('sessionsWord')} — ${t('needMore')} ${k.left-k.cover} ${t('sessionsWord')} ${t('toFinish')}`}</div></div>`}).join('')}
+function toggleUnit(sid,pid,i,v){const p=(S(sid).plans||[]).find(x=>x.id===pid);p.units[i].done=v;save();render()}
+function editPlan(sid,pid,tid){const st=S(sid);st.plans=st.plans||[];const p=pid?st.plans.find(x=>x.id===pid):{subject:'',teacherId:tid||'',start:todayISO(),total:24,units:[]};
+  openDlg(t('coursePlan')+' — '+st.name,`<div class="grid2"><label class="full">${t('planSubject')}<input id="pl_s" value="${esc(p.subject)}"></label>
+  ${tid?'':`<label>${t('teacherL')}<select id="pl_t">${opts(db.teachers,p.teacherId)}</select></label>`}<label>${t('planTotal')}<input type="number" id="pl_n" value="${p.total}"></label><label>${t('date')}<input type="date" id="pl_d" value="${p.start}"></label>
+  <label class="full">${t('units')}<textarea id="pl_u" rows="7">${esc(p.units.map(u=>u.n+(u.c?' | '+u.c:'')).join('\n'))}</textarea></label></div>`,
+  [[t('save'),'',()=>{const old=p.units;const n={subject:val('pl_s'),teacherId:tid||val('pl_t'),total:+val('pl_n')||1,start:val('pl_d')||todayISO(),units:val('pl_u').split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const[a,b]=x.split('|');const nm=a.trim();const o=old.find(u=>u.n===nm);return{n:nm,c:+(b||0)||0,done:o?o.done:false}})};if(!n.subject)return;
+     if(pid)Object.assign(p,n);else st.plans.push({id:'C'+Date.now(),...n});save();closeDlg();render()}],
+   ...(pid?[[t('del'),'red',()=>{if(confirm(t('confirmDel'))){st.plans=st.plans.filter(x=>x.id!==pid);save();closeDlg();render()}}]]:[]),[t('cancel'),'lt',closeDlg]]);
+}
 const nextPay=()=>'P-'+String(db.payments.length+1).padStart(4,'0');
 function applyPayment(p){if(p.applied)return;const x=S(p.studentId);if(!x)return;x.hoursPurchased=(+x.hoursPurchased||0)+ +p.hours;p.applied=true}
 /* demo: add a test-prep (IELTS / SAT) tutor once, so the new track has a profile */
