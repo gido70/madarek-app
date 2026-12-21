@@ -36,7 +36,16 @@ ar:{
  welcome:'مرحباً',balance:'رصيد الساعات',upcoming:'الحصص القادمة',history:'الحصص السابقة',teacherNotes:'ملاحظات المعلم',noUpcoming:'لا توجد حصص قادمة.',lowBalWarn:'رصيدك منخفض. تواصل مع الإدارة لتجديد الباقة.',
  privacy:'الخصوصية',terms:'الشروط',compliance:'الامتثال',legal:'الخصوصية والشروط والامتثال',
  safeguard:'لا تتم أي حصة إلا عبر رابط المنصة الرسمي. للإبلاغ عن أي سلوك غير لائق تواصل مع الإدارة فوراً.',
- pinChange:'الرمز السري',saved:'تم الحفظ',readOnly:'صلاحية الاطلاع فقط'
+ pinChange:'الرمز السري',saved:'تم الحفظ',readOnly:'صلاحية الاطلاع فقط',
+ findTeacher:'ابحث عن معلم',findSub:'اختر المنهج والمادة، وشاهد المعلمين المتخصصين وتقييماتهم، ثم اطلب حصة تجريبية.',anyCurr:'كل المناهج',anySubj:'كل المواد',searchPh:'ابحث بالاسم أو المادة…',
+ bookTrial:'اطلب حصة تجريبية',trialFree:'حصة تجريبية 20 دقيقة',trialTitle:'طلب حصة تجريبية',yourName:'اسم ولي الأمر',studentName:'اسم الطالب',prefTime:'الوقت المناسب',sendReq:'إرسال الطلب',viaWA:'تواصل عبر واتساب',reqSent:'تم استلام طلبك، وستتواصل معك الإدارة لتأكيد الموعد.',
+ yearsExp:'سنوات الخبرة',languages:'لغات التدريس',bio:'نبذة',video:'رابط فيديو تعريفي',reviews:'تقييم',noRating:'جديد',lessonsDone:'حصة منفّذة',matchGuarantee:'إن لم يناسبك المعلم بعد الحصة التجريبية نغيّره مجاناً.',
+ nextSession:'حصتك القادمة',joinNow:'ادخل الحصة الآن',startsIn:'تبدأ بعد',opensAt:'يُفتح زر الدخول قبل الحصة بـ10 دقائق',days:'يوم',hours:'ساعة',minutes:'دقيقة',live:'الحصة جارية الآن',
+ rateLesson:'قيّم الحصة',rateQ:'كيف كانت حصة',thanksRate:'شكراً لتقييمك',comment:'تعليق (اختياري)',yourRating:'تقييمك',
+ homework:'الواجب / الخطوة التالية',lastSummary:'ملخص آخر حصة',
+ resched:'طلب تأجيل',reschedQ:'سبب التأجيل والوقت البديل المقترح',reschedSent:'تم إرسال طلب التأجيل للإدارة.',cancelPolicy:'التأجيل مجاني إذا طُلب قبل 12 ساعة من الحصة.',
+ requests:'الطلبات',leads:'طلبات الحصص التجريبية',reschedReqs:'طلبات التأجيل',handled:'تمت المعالجة',markHandled:'تمت',newReq:'جديد',noReqs:'لا توجد طلبات.',
+ waNumber:'رقم واتساب الإدارة (بالصيغة الدولية بدون +)',contact:'التواصل',avgRating:'متوسط التقييم',demoLocal:'في النسخة التجريبية يُحفظ الطلب على هذا الجهاز فقط؛ استخدم زر واتساب للتواصل الفعلي.'
 },
 en:{
  brand:'Madarek',tagline:'Online tutoring platform',lang:'العربية',home:'Home',logout:'Log out',install:'Install app',installHint:'Install Madarek to open it like an app',later:'Later',
@@ -69,7 +78,16 @@ en:{
  welcome:'Welcome',balance:'Hours balance',upcoming:'Upcoming sessions',history:'Past sessions',teacherNotes:'Teacher notes',noUpcoming:'No upcoming sessions.',lowBalWarn:'Your balance is low. Contact the admin to renew your package.',
  privacy:'Privacy',terms:'Terms',compliance:'Compliance',legal:'Privacy, terms & compliance',
  safeguard:'Sessions take place only through the official platform link. Report any inappropriate behaviour to the admin immediately.',
- pinChange:'PIN',saved:'Saved',readOnly:'View-only access'
+ pinChange:'PIN',saved:'Saved',readOnly:'View-only access',
+ findTeacher:'Find a tutor',findSub:'Pick your curriculum and subject, see specialised tutors and their ratings, then request a trial lesson.',anyCurr:'All curricula',anySubj:'All subjects',searchPh:'Search by name or subject…',
+ bookTrial:'Request a trial lesson',trialFree:'20-minute trial lesson',trialTitle:'Trial lesson request',yourName:'Parent name',studentName:'Student name',prefTime:'Preferred time',sendReq:'Send request',viaWA:'Contact on WhatsApp',reqSent:'Request received. The admin team will contact you to confirm the time.',
+ yearsExp:'Years of experience',languages:'Teaching languages',bio:'About',video:'Intro video link',reviews:'ratings',noRating:'New',lessonsDone:'lessons taught',matchGuarantee:'Not the right fit after the trial? We switch tutors for free.',
+ nextSession:'Your next session',joinNow:'Join the session now',startsIn:'Starts in',opensAt:'The join button opens 10 minutes before the session',days:'d',hours:'h',minutes:'min',live:'Session is live now',
+ rateLesson:'Rate this lesson',rateQ:'How was the lesson',thanksRate:'Thanks for your rating',comment:'Comment (optional)',yourRating:'Your rating',
+ homework:'Homework / next step',lastSummary:'Last lesson summary',
+ resched:'Reschedule',reschedQ:'Reason and suggested new time',reschedSent:'Your reschedule request was sent to the admin.',cancelPolicy:'Rescheduling is free if requested at least 12 hours before the lesson.',
+ requests:'Requests',leads:'Trial lesson requests',reschedReqs:'Reschedule requests',handled:'Handled',markHandled:'Done',newReq:'New',noReqs:'No requests.',
+ waNumber:'Admin WhatsApp number (international format, no +)',contact:'Contact',avgRating:'Average rating',demoLocal:'In the demo the request is saved on this device only; use the WhatsApp button for real contact.'
 }};
 let LANG=localStorage.getItem('madarek_lang')||((navigator.language||'').startsWith('ar')?'ar':'ar');
 {const q=new URLSearchParams(location.search).get('lang');if(q==='ar'||q==='en'){LANG=q;localStorage.setItem('madarek_lang',q)}}
@@ -84,8 +102,8 @@ function applyLang(){
 function toggleLang(){LANG=LANG==='ar'?'en':'ar';localStorage.setItem('madarek_lang',LANG);applyLang();if(typeof render==='function')render()}
 
 /* ================= data ================= */
-function blank(){return{teachers:[],students:[],sessions:[],seq:{T:0,S:0,L:0},
-  settings:{chargeAbsent:true,payOnSA:false,users:[{user:'admin',pass:'admin123',role:'manager',name:'المدير / Manager'},{user:'partner',pass:'view123',role:'assistant',name:'المساعد / Assistant'}]}}}
+function blank(){return{teachers:[],students:[],sessions:[],leads:[],requests:[],seq:{T:0,S:0,L:0},
+  settings:{chargeAbsent:true,payOnSA:false,whatsapp:'',users:[{user:'admin',pass:'admin123',role:'manager',name:'المدير / Manager'},{user:'partner',pass:'view123',role:'assistant',name:'المساعد / Assistant'}]}}}
 let db=load();
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(!d)return null;const b=blank();d.settings=Object.assign(b.settings,d.settings||{});return Object.assign(b,d)}catch(e){return null}}
 function save(){localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(KEY+'_saved',new Date().toISOString())}
@@ -110,6 +128,12 @@ const stBadge=s=>`<span class="st st-${s}">${t(s)}</span>`;
 const code=c=>`<span class="code">${esc(c)}</span>`;
 const ltr=x=>`<span class="ltr">${esc(x)}</span>`;
 function studentBalance(id){const st=S(id);const used=db.sessions.filter(x=>x.studentId===id).reduce((a,x)=>a+usedMin(x),0);const bought=(+st.hoursPurchased||0)*60;return{bought,used,left:bought-used}}
+function teacherRating(id){const r=db.sessions.filter(s=>s.teacherId===id&&s.rating);return{avg:r.length?r.reduce((a,s)=>a+ +s.rating,0)/r.length:0,count:r.length}}
+const stars=v=>'★'.repeat(Math.round(v))+'☆'.repeat(5-Math.round(v));
+const startAt=s=>new Date(s.date+'T'+s.time),endAt=s=>new Date(startAt(s).getTime()+ +s.duration*60000);
+const canJoin=s=>s.status==='scheduled'&&Date.now()>=startAt(s)-10*60000&&Date.now()<=endAt(s);
+function nextOf(list){return list.filter(s=>s.status==='scheduled'&&endAt(s)>new Date()).sort((a,b)=>startAt(a)-startAt(b))[0]}
+function countdown(s){let m=Math.max(0,Math.round((startAt(s)-Date.now())/60000));const d=Math.floor(m/1440),h=Math.floor(m%1440/60);m=m%60;return (d?d+' '+t('days')+' ':'')+(h?h+' '+t('hours')+' ':'')+m+' '+t('minutes')}
 function isOverdue(s){return s.status==='scheduled'&&new Date(s.date+'T'+endTime(s))<new Date()}
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
 function csv(rows){return '\ufeff'+rows.map(r=>r.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"').join(',')).join('\n')}
@@ -143,14 +167,16 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPro
 function seed(){
   const tt=[['أ. محمد العلي','رياضيات، فيزياء','وزارة - متقدم، أمريكي',90],['أ. سارة حسن','كيمياء، أحياء','بريطاني Edexcel',100],['أ. خالد يوسف','رياضيات، SAT Math','أمريكي',110],['أ. ريم سالم','لغة عربية، تربية إسلامية','كل المناهج',70]];
   const tIds=tt.map((x,i)=>{const id=nextId('T');const d=new Date();d.setMonth(d.getMonth()+(i===1?0:14));d.setDate(d.getDate()+(i===1?20:0));
-    db.teachers.push({id,name:x[0],subjects:x[1],curricula:x[2],rate:x[3],phone:'+97150000000'+i,email:'',permitNo:i===3?'':'PT-'+(48210+i),permitExpiry:i===3?'':iso(d),goodConduct:i===3?'':'2026-09-01',pin:String(1111*(i+1)).slice(0,4),active:true});return id});
+    db.teachers.push({id,name:x[0],subjects:x[1],curricula:x[2],rate:x[3],phone:'+97150000000'+i,email:'',permitNo:i===3?'':'PT-'+(48210+i),permitExpiry:i===3?'':iso(d),goodConduct:i===3?'':'2026-09-01',pin:String(1111*(i+1)).slice(0,4),active:true,experience:[8,6,10,12][i],languages:['العربية، English','English، العربية','English، العربية','العربية'][i],bio:['معلم رياضيات وفيزياء للمسار المتقدم وSAT، يركّز على فهم الفكرة قبل الحل.','معلمة كيمياء وأحياء لمنهج Edexcel IGCSE وA Level، خبرة في التحضير للامتحانات.','متخصص في رياضيات المنهج الأمريكي والتحضير لـSAT Math وAP Calculus.','معلمة لغة عربية وتربية إسلامية لطلاب المدارس الدولية، بأسلوب مبسط وممتع.'][i]});return id});
   const ss=[['عبدالله أحمد','الصف 10','وزارة - متقدم',20,'2010-05-02'],['مريم خالد','Year 11','بريطاني',12,'2010-01-15'],['يوسف عمر','Grade 11','أمريكي',16,'2009-11-20'],['نورة سعيد','الصف 9','وزارة - متقدم',8,'2011-03-08'],['ليان محمد','Grade 8','أمريكي',10,'2012-07-30']];
   const sIds=ss.map((x,i)=>{const id=nextId('S');db.students.push({id,name:x[0],grade:x[1],curriculum:x[2],school:'',dob:x[4],guardian:'ولي أمر '+x[0].split(' ')[0],guardianPhone:'+9715',email:'',hoursPurchased:x[3],consent:i===4?'':'ولي الأمر — '+todayISO(),pin:String(1000+i+1),active:true});return id});
   const plan=[[0,0,'فيزياء - متقدم',1,'17:00'],[0,3,'رياضيات - متقدم',3,'18:00'],[1,1,'كيمياء IGCSE',2,'16:00'],[2,2,'SAT Math',0,'19:00'],[2,4,'رياضيات',4,'17:00'],[3,4,'لغة عربية',2,'18:30'],[3,2,'لغة عربية',5,'16:00']];
   const base=new Date();base.setDate(base.getDate()-((base.getDay()+6)%7)-14);
   for(let w=0;w<4;w++)plan.forEach(([ti,si,sub,dow,time],k)=>{const d=new Date(base);d.setDate(d.getDate()+w*7+dow);const date=iso(d);
     const past=new Date(date+'T'+time)<new Date(Date.now()-86400000);let st='scheduled';if(past)st=(w*7+k)%11===0?'student_absent':(w*7+k)%17===0?'teacher_absent':'done';
-    db.sessions.push({id:nextId('L'),teacherId:tIds[ti],studentId:sIds[si],subject:sub,date,time,duration:60,status:st,teacherIn:st!=='teacher_absent'&&st!=='scheduled',studentIn:st==='done',actualMin:st==='done'?60:'',topic:st==='done'?'مراجعة وحل تمارين':'',notes:st==='done'&&k%2?'مستوى جيد، يحتاج مزيداً من التدريب على المسائل':'',link:'https://zoom.us/j/0000000000',createdAt:new Date().toISOString()})});
+    db.sessions.push({id:nextId('L'),teacherId:tIds[ti],studentId:sIds[si],subject:sub,date,time,duration:60,status:st,teacherIn:st!=='teacher_absent'&&st!=='scheduled',studentIn:st==='done',actualMin:st==='done'?60:'',topic:st==='done'?'مراجعة وحل تمارين':'',notes:st==='done'&&k%2?'مستوى جيد، يحتاج مزيداً من التدريب على المسائل':'',link:'https://zoom.us/j/0000000000',homework:st==='done'?'حل تمارين الوحدة صفحة 45':'',rating:st==='done'&&k%3!==1?(k%4?5:4):'',createdAt:new Date().toISOString()})});
+  db.leads.push({id:'R-'+Date.now(),date:todayISO(),parent:'ولي أمر تجريبي',student:'سلمى',phone:'+97150',grade:'الصف 10',curriculum:'وزارة - متقدم',subject:'رياضيات',teacherId:tIds[0],time:'بعد العصر',status:'new'});
   save();
 }
 if(!db){db=blank();seed()}
+db.leads=db.leads||[];db.requests=db.requests||[];

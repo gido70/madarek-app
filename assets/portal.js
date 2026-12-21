@@ -29,10 +29,23 @@ function card(s,teacherMode){
   return `<div class="sess-card ${s.status}"><div class="when"><b>${dayName(s.date)} ${ltr(s.date.slice(5))}</b>${ltr(s.time+'–'+endTime(s))}</div>
   <div class="what"><b>${esc(s.subject)}</b> · ${esc(other?.name||'')} ${code(other?.id||'')}<br>${stBadge(s.status)}${isOverdue(s)?' <span class="st st-teacher_absent">'+t('pendingRec')+'</span>':''}
   ${s.topic?`<div class="muted">${t('taught')}: ${esc(s.topic)}</div>`:''}${s.notes?`<div class="muted">${t('teacherNotes')}: ${esc(s.notes)}</div>`:''}</div>
-  <div class="acts">${s.link&&s.status==='scheduled'&&future?`<a class="btn sm gold" href="${esc(s.link)}" target="_blank" rel="noopener">${t('join')}</a>`:''}
+  ${s.homework?`<div class="muted">📝 ${t('homework')}: ${esc(s.homework)}</div>`:''}
+  ${!teacherMode&&s.status==='done'?(s.rating?`<div class="muted">${t('yourRating')}: <span class="stars">${stars(s.rating)}</span></div>`:`<div class="rate">${t('rateLesson')}: ${[1,2,3,4,5].map(n=>`<button class="star" onclick="rate('${s.id}',${n})" aria-label="${n}">★</button>`).join('')}</div>`):''}
+  <div class="acts">${s.link&&canJoin(s)?`<a class="btn sm gold" href="${esc(s.link)}" target="_blank" rel="noopener">${t('join')}</a>`:''}
   ${teacherMode&&s.status==='scheduled'?`<button class="btn sm" onclick="quick('${s.id}','done')">${t('markDone')}</button><button class="btn sm lt" onclick="quick('${s.id}','student_absent')">${t('markSA')}</button>`:''}
-  ${teacherMode?`<button class="btn sm lt" onclick="attend('${s.id}')">${t('attendance')}</button>`:''}</div></div>`;
+  ${teacherMode?`<button class="btn sm lt" onclick="attend('${s.id}')">${t('attendance')}</button>`:''}
+  ${!teacherMode&&s.status==='scheduled'&&future&&!canJoin(s)?`<button class="btn sm lt" onclick="resched('${s.id}')">${t('resched')}</button>`:''}</div></div>`;
 }
+
+function hero(list,teacherMode){
+  const n=nextOf(list);if(!n)return '';
+  const other=teacherMode?S(n.studentId):T(n.teacherId),open=canJoin(n),liveNow=Date.now()>=startAt(n);
+  return `<div class="next ${open?'open':''}"><div class="nx-info"><span class="nx-lbl">${t('nextSession')}</span>
+  <b class="nx-sub">${esc(n.subject)}</b><span>${dayName(n.date)} ${ltr(n.date.slice(5)+' · '+n.time+'–'+endTime(n))} · <bdi>${esc(other?.name||'')}</bdi></span>
+  <span class="nx-cd">${open?(liveNow?t('live'):t('startsIn')+' '+countdown(n)):t('startsIn')+' '+countdown(n)}</span></div>
+  ${n.link?(open?`<a class="btn lg gold nx-btn" href="${esc(n.link)}" target="_blank" rel="noopener">▶ ${t('joinNow')}</a>`:`<span class="btn lg nx-btn off" aria-disabled="true">▶ ${t('joinNow')}</span><small class="nx-hint">${t('opensAt')}</small>`):''}</div>`;
+}
+setInterval(()=>{if(auth&&!document.querySelector('dialog[open]'))render()},60000);
 
 /* ---------- teacher ---------- */
 function teacherView(){
@@ -44,8 +57,9 @@ function teacherView(){
   const mm=mine.filter(s=>s.date.startsWith(m)),pm=mm.reduce((a,s)=>a+payMin(s),0);
   const exp=x.permitExpiry&&new Date(x.permitExpiry)<new Date();
   const studs=[...new Set(mine.map(s=>s.studentId))].map(S).filter(Boolean);
-  $('#view').innerHTML=`<h1>${t('welcome')} <bdi>${esc(x.name)}</bdi></h1>
-  <div class="kpis"><div><b>${mm.filter(s=>s.status==='done').length}</b><span>${t('doneMonth')}</span></div><div><b>${fmtH(pm)}</b><span>${t('hoursMonth')}</span></div><div><b>${num(pm/60*(+x.rate||0))}</b><span>${t('myEarn')}</span></div><div><b>${studs.length}</b><span>${t('myStudents')}</span></div></div>
+  const rt=teacherRating(x.id);
+  $('#view').innerHTML=`<h1>${t('welcome')} <bdi>${esc(x.name)}</bdi></h1>${hero(mine,true)}
+  <div class="kpis"><div><b class="stars">${rt.count?rt.avg.toFixed(1)+' ★':t('noRating')}</b><span>${t('avgRating')} (${rt.count})</span></div><div><b>${mm.filter(s=>s.status==='done').length}</b><span>${t('doneMonth')}</span></div><div><b>${fmtH(pm)}</b><span>${t('hoursMonth')}</span></div><div><b>${num(pm/60*(+x.rate||0))}</b><span>${t('myEarn')}</span></div><div><b>${studs.length}</b><span>${t('myStudents')}</span></div></div>
   <div class="alert ${!x.permitNo||exp?'':'ok'}">${t('myPermit')}: ${x.permitNo?esc(x.permitNo)+' · '+(exp?'<b class="bad">'+t('aPermitExpired')+' '+x.permitExpiry+'</b>':t('validUntil')+' '+ltr(x.permitExpiry||'—')):'<b class="bad">'+t('notRegistered')+'</b>'}</div>
   ${pend.length?`<div class="card"><h2 class="bad">${t('pendingRec')} (${pend.length})</h2>${pend.map(s=>card(s,true)).join('')}</div>`:''}
   <div class="card"><h2>${t('myToday')} (${today.length})</h2>${today.length?today.map(s=>card(s,true)).join(''):`<p class="muted">${t('noToday')}</p>`}</div>
@@ -61,8 +75,8 @@ function attend(id){
   openDlg(t('recAtt')+' '+id,`<p>${esc(S(s.studentId)?.name)} · ${dayName(s.date)} ${ltr(s.date+' '+s.time)} · ${esc(s.subject)}</p><div class="grid2">
   <label>${t('status')}<select id="a_st">${ok}</select></label><label>${t('actualMin')}<input type="number" id="a_min" value="${s.actualMin||s.duration}"></label>
   <label class="chk"><input type="checkbox" id="a_s" ${s.studentIn||s.status==='scheduled'?'checked':''}> ${t('sAttended')}</label><span></span>
-  <label class="full">${t('taught')}<input id="a_topic" value="${esc(s.topic)}"></label><label class="full">${t('noteParent')}<textarea id="a_notes">${esc(s.notes)}</textarea></label></div>`,
-  [[t('save'),'',()=>{s.status=val('a_st');s.actualMin=+val('a_min')||s.duration;s.teacherIn=true;s.studentIn=val('a_s');s.topic=val('a_topic');s.notes=val('a_notes');s.recordedAt=new Date().toISOString();s.recordedBy=auth.id;save();closeDlg();render()}],[t('close'),'lt',closeDlg]]);
+  <label class="full">${t('taught')}<input id="a_topic" value="${esc(s.topic)}"></label><label class="full">${t('homework')}<input id="a_hw" value="${esc(s.homework||'')}"></label><label class="full">${t('noteParent')}<textarea id="a_notes">${esc(s.notes)}</textarea></label></div>`,
+  [[t('save'),'',()=>{s.status=val('a_st');s.actualMin=+val('a_min')||s.duration;s.teacherIn=true;s.studentIn=val('a_s');s.topic=val('a_topic');s.homework=val('a_hw');s.notes=val('a_notes');s.recordedAt=new Date().toISOString();s.recordedBy=auth.id;save();closeDlg();render()}],[t('close'),'lt',closeDlg]]);
 }
 
 /* ---------- student / parent ---------- */
@@ -72,11 +86,18 @@ function studentView(){
   const hist=mine.filter(s=>s.status!=='scheduled').sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
   const done=hist.filter(s=>s.status==='done').length,abs=hist.filter(s=>s.status==='student_absent').length,pct=done+abs?Math.round(done/(done+abs)*100):0;
   const pctBal=b.bought?Math.max(0,Math.min(100,b.left/b.bought*100)):0;
-  $('#view').innerHTML=`<h1>${t('welcome')} <bdi>${esc(x.name)}</bdi></h1>
+  $('#view').innerHTML=`<h1>${t('welcome')} <bdi>${esc(x.name)}</bdi></h1>${hero(mine,false)}
   <div class="kpis"><div><b class="${b.left<=120?'bad':'good'}">${fmtH(b.left)}</b><span>${t('balance')}</span></div><div><b>${done}</b><span>${t('done')}</span></div><div><b class="${pct>=85?'good':'bad'}">${pct}%</b><span>${t('attRate')}</span></div><div><b>${up.length}</b><span>${t('upcoming')}</span></div></div>
   <div class="card"><h3>${t('balance')}: ${fmtH(b.left)} / ${fmtH(b.bought)}</h3><div class="bal"><i style="width:${pctBal}%"></i></div>${b.left<=120?`<div class="alert am">${t('lowBalWarn')}</div>`:''}</div>
-  <div class="card"><h2>${t('upcoming')}</h2>${up.length?up.map(s=>card(s,false)).join(''):`<p class="muted">${t('noUpcoming')}</p>`}</div>
+  <div class="card"><h2>${t('upcoming')}</h2>${up.length?up.map(s=>card(s,false)).join(''):`<p class="muted">${t('noUpcoming')}</p>`}<p class="muted">${t('cancelPolicy')}</p></div>
   <div class="card"><h2>${t('history')}</h2>${hist.length?hist.map(s=>card(s,false)).join(''):`<p class="muted">${t('none')}</p>`}</div>
   <p class="muted">🛡 ${t('safeguard')}</p>`;
 }
+function rate(id,n){const s=db.sessions.find(x=>x.id===id);if(!s||s.studentId!==auth.id)return;
+  openDlg(t('rateLesson'),`<p>${t('rateQ')} ${esc(s.subject)}؟</p><p class="stars big">${stars(n)}</p><label class="full" style="display:flex;flex-direction:column">${t('comment')}<textarea id="r_c"></textarea></label>`,
+  [[t('save'),'',()=>{s.rating=n;s.review=val('r_c');s.ratedAt=new Date().toISOString();save();closeDlg();render()}],[t('cancel'),'lt',closeDlg]])}
+function resched(id){const s=db.sessions.find(x=>x.id===id);if(!s||s.studentId!==auth.id)return;
+  openDlg(t('resched')+' — '+s.id,`<p>${esc(s.subject)} · ${dayName(s.date)} ${ltr(s.date+' '+s.time)}</p><p class="muted">${t('cancelPolicy')}</p><label style="display:flex;flex-direction:column">${t('reschedQ')}<textarea id="q_r"></textarea></label>`,
+  [[t('sendReq'),'',()=>{db.requests.push({id:'Q-'+Date.now(),type:'resched',sessionId:s.id,studentId:s.studentId,teacherId:s.teacherId,text:val('q_r'),date:new Date().toISOString(),hoursBefore:Math.round((startAt(s)-Date.now())/3600000),status:'new'});save();closeDlg();alertBox(t('reschedSent'))}],[t('cancel'),'lt',closeDlg]])}
+function alertBox(m){openDlg(t('brand'),`<p>${esc(m)}</p>`,[[t('close'),'',closeDlg]])}
 render();

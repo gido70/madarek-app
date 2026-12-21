@@ -8,7 +8,7 @@ const E='edit'; // css class hidden for viewers
 function shell(){
   document.body.innerHTML=topbar(auth?`<span class="who">${esc(auth.name)} · ${t(auth.role)}</span><button class="pill" onclick="setAuth(null);location.reload()" data-i18n="logout"></button>`:`<a class="pill" href="index.html" data-i18n="home"></a>`)+
   (auth?`<div class="banner"><div class="wrap">${isViewer()?'👁 '+t('viewerNote')+' · ':''}<span data-i18n="demoMode"></span></div></div>
-  <nav class="tabs"><div class="wrap" id="tabs">${['dash','week','sessions','teachers','students','reports'].concat(isViewer()?[]:['settings']).map(v=>`<button data-v="${v}" class="${v===view?'on':''}">${t(v)}</button>`).join('')}</div></nav>
+  <nav class="tabs"><div class="wrap" id="tabs">${['dash','week','sessions','teachers','students','requests','reports'].concat(isViewer()?[]:['settings']).map(v=>`<button data-v="${v}" class="${v===view?'on':''}">${t(v)}</button>`).join('')}</div></nav>
   <main class="app wrap" id="view"></main>`:`<div id="view"></div>`);
   document.body.classList.toggle('viewer',isViewer());
   applyLang();
@@ -17,7 +17,7 @@ function shell(){
 function render(){
   shell();
   if(!auth)return loginView();
-  ({dash,week,sessions,teachers,students,reports,settings})[view]();
+  ({dash,week,sessions,teachers,students,requests,reports,settings})[view]();
 }
 
 /* ---------- login ---------- */
@@ -41,6 +41,7 @@ function dash(){
   db.teachers.filter(x=>x.active!==false).forEach(x=>{const n=`<bdi>${esc(x.name)}</bdi> (${x.id}) `;
     if(!x.permitNo)al.push(['',n+t('aNoPermit')]);else if(x.permitExpiry&&new Date(x.permitExpiry)<new Date())al.push(['',n+t('aPermitExpired')+' '+x.permitExpiry]);else if(x.permitExpiry&&new Date(x.permitExpiry)<in30)al.push(['am',n+t('aPermitSoon')+' '+x.permitExpiry])});
   db.students.filter(x=>x.active!==false).forEach(x=>{const b=studentBalance(x.id);if(b.left<=120)al.push(['am',`<bdi>${esc(x.name)}</bdi> (${x.id}) ${t('aLowBal')}: ${fmtH(b.left)}`]);if(!x.consent)al.push(['',`<bdi>${esc(x.name)}</bdi> (${x.id}) ${t('aNoConsent')}`])});
+  const nr=db.leads.filter(x=>x.status==='new').length+db.requests.filter(x=>x.status==='new').length;if(nr)al.unshift(['am',`${t('requests')}: <b>${nr}</b> ${t('newReq')} — <a href="#" onclick="view='requests';render();return false">${LANG==='ar'?'افتح':'Open'}</a>`]);
   const od=db.sessions.filter(isOverdue);if(od.length)al.push(['',`${od.length} ${t('aOverdue')}. <a href="#" onclick="sf.st='overdue';view='sessions';render();return false">${t('recordNow')}</a>`]);
   $('#view').innerHTML=`<div class="kpis"><div><b>${db.teachers.filter(x=>x.active!==false).length}</b><span>${t('activeTeachers')}</span></div><div><b>${db.students.filter(x=>x.active!==false).length}</b><span>${t('activeStudents')}</span></div><div><b>${done.length}</b><span>${t('doneMonth')}</span></div><div><b>${fmtH(mins)}</b><span>${t('hoursMonth')}</span></div><div><b class="${att>=85?'good':'bad'}">${att}%</b><span>${t('attRate')}</span></div></div>
   <div class="card"><h2>${t('todaySessions')} (${today.length})</h2>${today.length?sessTable(today):`<p class="muted">${t('noToday')}</p>`}<button class="btn ${E}" onclick="editSession()">${t('newSession')}</button></div>
@@ -119,13 +120,13 @@ function sw(n){const d=new Date(ws+'T00:00');d.setDate(d.getDate()+n);ws=iso(d);
 /* ---------- teachers ---------- */
 function teachers(){
   $('#view').innerHTML=`<div class="card"><h2>${t('teachers')} (${db.teachers.length})</h2><div class="row noprint"><button class="btn ${E}" onclick="editTeacher()">${t('newTeacher')}</button></div>
-  <div class="tw"><table><tr><th>${t('codeH')}</th><th>${t('name')}</th><th>${t('subjects')}</th><th>${t('curricula')}</th><th>${t('phone')}</th><th>${t('rate')}</th><th>${t('permitNo')}</th><th>${t('doneCount')}</th><th>${t('hours')}</th><th>${t('status')}</th><th class="noprint"></th></tr>
+  <div class="tw"><table><tr><th>${t('codeH')}</th><th>${t('name')}</th><th>${t('subjects')}</th><th>${t('curricula')}</th><th>${t('phone')}</th><th>${t('rate')}</th><th>${t('avgRating')}</th><th>${t('permitNo')}</th><th>${t('doneCount')}</th><th>${t('hours')}</th><th>${t('status')}</th><th class="noprint"></th></tr>
   ${db.teachers.map(x=>{const l=db.sessions.filter(s=>s.teacherId===x.id&&s.status==='done'),exp=x.permitExpiry&&new Date(x.permitExpiry)<new Date();
-  return`<tr><td>${code(x.id)}</td><td><b>${esc(x.name)}</b></td><td>${esc(x.subjects)}</td><td>${esc(x.curricula)}</td><td>${ltr(x.phone)}</td><td>${num(+x.rate||0)}</td>
+  return`<tr><td>${code(x.id)}</td><td><b>${esc(x.name)}</b></td><td>${esc(x.subjects)}</td><td>${esc(x.curricula)}</td><td>${ltr(x.phone)}</td><td>${num(+x.rate||0)}</td><td>${(r=>r.count?'<span class="stars">'+r.avg.toFixed(1)+' ★</span> ('+r.count+')':'—')(teacherRating(x.id))}</td>
   <td>${x.permitNo?esc(x.permitNo)+' <span class="'+(exp?'bad':'muted')+'">'+(x.permitExpiry?ltr(x.permitExpiry):'')+'</span>':'<span class="bad">'+t('notRegistered')+'</span>'}</td><td>${l.length}</td><td>${fmtH(l.reduce((a,s)=>a+usedMin(s),0))}</td><td>${x.active===false?'<span class="muted">'+t('stopped')+'</span>':t('active')}</td>
   <td class="noprint"><button class="btn sm lt ${E}" onclick="editTeacher('${x.id}')">${t('edit')}</button> <button class="btn sm lt" onclick="personReport('T','${x.id}')">${t('statement')}</button></td></tr>`}).join('')}</table></div></div>`;
 }
-const TF=['name','phone','email','subjects','curricula','rate','permitNo','permitExpiry','goodConduct','pin','active','notes'];
+const TF=['experience','languages','bio','video','name','phone','email','subjects','curricula','rate','permitNo','permitExpiry','goodConduct','pin','active','notes'];
 function editTeacher(id){
   if(isViewer())return;const x=id?T(id):{name:'',phone:'',email:'',subjects:'',curricula:'',rate:'',permitNo:'',permitExpiry:'',goodConduct:'',pin:String(Math.floor(1000+Math.random()*9000)),active:true,notes:''};
   openDlg(id?t('edit')+' '+id:t('newTeacher'),`<div class="grid2"><label>${t('name')}<input id="t_name" value="${esc(x.name)}"></label><label>${t('phone')}<input id="t_phone" dir="ltr" value="${esc(x.phone)}"></label>
@@ -133,6 +134,8 @@ function editTeacher(id){
   <label>${t('curricula')}<input id="t_curricula" value="${esc(x.curricula)}"></label><label>${t('rate')}<input type="number" id="t_rate" value="${esc(x.rate)}"></label>
   <label>${t('permitNo')}<input id="t_permitNo" value="${esc(x.permitNo)}"></label><label>${t('permitExp')}<input type="date" id="t_permitExpiry" value="${esc(x.permitExpiry)}"></label>
   <label>${t('goodConduct')}<input type="date" id="t_goodConduct" value="${esc(x.goodConduct)}"></label><label>${t('pinChange')}<input id="t_pin" dir="ltr" value="${esc(x.pin)}"></label>
+  <label>${t('yearsExp')}<input type="number" id="t_experience" value="${esc(x.experience||'')}"></label><label>${t('languages')}<input id="t_languages" value="${esc(x.languages||'')}"></label>
+  <label class="full">${t('bio')}<textarea id="t_bio">${esc(x.bio||'')}</textarea></label><label class="full">${t('video')}<input id="t_video" dir="ltr" value="${esc(x.video||'')}"></label>
   <label class="chk"><input type="checkbox" id="t_active" ${x.active!==false?'checked':''}> ${t('active')}</label><label class="full">${t('notes')}<textarea id="t_notes">${esc(x.notes)}</textarea></label></div>`,
   [[t('save'),'',()=>{const n={};TF.forEach(k=>n[k]=val('t_'+k));if(!n.name)return;if(id)Object.assign(x,n);else db.teachers.push({id:nextId('T'),...n,createdAt:new Date().toISOString()});save();closeDlg();render()}],
    ...(id?[[t('del'),'red',()=>{if(db.sessions.some(s=>s.teacherId===id)){alert(x.name+' '+t('hasSessions'));return}if(confirm(t('confirmDel'))){db.teachers=db.teachers.filter(y=>y.id!==id);save();closeDlg();render()}}]]:[]),[t('cancel'),'lt',closeDlg]]);
@@ -172,6 +175,19 @@ function personReport(type,id){
   [[t('print'),'',()=>{const w=window.open('','_blank');w.document.write(`<html lang="${LANG}" dir="${LANG==='ar'?'rtl':'ltr'}"><head><meta charset="utf-8"><title>${esc(p.name)}</title><link rel="stylesheet" href="assets/style.css"><link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;600&family=Playfair+Display:wght@700&display=swap" rel="stylesheet"></head><body style="padding:24px"><h1>${t('brand')} — ${esc($('#dlgT').textContent)}</h1>${$('#dlgB').innerHTML}<p class="muted">${todayISO()}</p></body></html>`);w.document.close();setTimeout(()=>w.print(),800)}],[t('close'),'lt',closeDlg]]);
 }
 
+/* ---------- requests (trial leads + reschedules) ---------- */
+function requests(){
+  const L=[...db.leads].reverse(),R=[...db.requests].reverse();
+  const st=x=>x.status==='new'?`<span class="st st-student_absent">${t('newReq')}</span>`:`<span class="st st-done">${t('handled')}</span>`;
+  const btn=(k,id,x)=>x.status==='new'?`<button class="btn sm ${E}" onclick="handle('${k}','${id}')">${t('markHandled')}</button>`:'';
+  const wa=p=>p&&p.replace(/\D/g,'').length>6?` <a class="btn sm wa" href="https://wa.me/${p.replace(/\D/g,'')}" target="_blank" rel="noopener">WhatsApp</a>`:'';
+  $('#view').innerHTML=`<div class="card"><h2>${t('leads')} (${L.filter(x=>x.status==='new').length})</h2>${L.length?`<div class="tw"><table><tr><th>${t('date')}</th><th>${t('yourName')}</th><th>${t('studentName')}</th><th>${t('phone')}</th><th>${t('grade')}</th><th>${t('curriculum')}</th><th>${t('subject')}</th><th>${t('teacherL')}</th><th>${t('prefTime')}</th><th>${t('status')}</th><th></th></tr>
+  ${L.map(x=>`<tr><td>${ltr(x.date)}</td><td>${esc(x.parent)}</td><td>${esc(x.student)}</td><td>${ltr(x.phone)}</td><td>${esc(x.grade)}</td><td>${esc(x.curriculum)}</td><td>${esc(x.subject)}</td><td>${esc(T(x.teacherId)?.name||'—')}</td><td>${esc(x.time)}</td><td>${st(x)}</td><td>${btn('leads',x.id,x)}${wa(x.phone)}</td></tr>`).join('')}</table></div>`:`<p class="muted">${t('noReqs')}</p>`}</div>
+  <div class="card"><h2>${t('reschedReqs')} (${R.filter(x=>x.status==='new').length})</h2>${R.length?`<div class="tw"><table><tr><th>${t('date')}</th><th>${t('codeH')}</th><th>${t('studentL')}</th><th>${t('teacherL')}</th><th>${t('notes')}</th><th>${t('status')}</th><th></th></tr>
+  ${R.map(x=>{const se=db.sessions.find(y=>y.id===x.sessionId);return`<tr><td>${ltr(x.date.slice(0,16).replace('T',' '))}</td><td>${code(x.sessionId)}</td><td>${esc(S(x.studentId)?.name)}</td><td>${esc(T(x.teacherId)?.name)}</td><td class="wrapc">${esc(x.text)} <span class="${x.hoursBefore<12?'bad':'muted'}">(${x.hoursBefore} ${t('hr')})</span></td><td>${st(x)}</td><td>${btn('requests',x.id,x)}${se?` <button class="btn sm lt ${E}" onclick="editSession('${se.id}')">${t('edit')}</button>`:''}</td></tr>`}).join('')}</table></div>`:`<p class="muted">${t('noReqs')}</p>`}</div>`;
+}
+function handle(k,id){if(isViewer())return;const x=db[k].find(y=>y.id===id);x.status='handled';x.handledBy=auth.user;save();render()}
+
 /* ---------- reports ---------- */
 let rm=todayISO().slice(0,7);
 function reports(){
@@ -198,6 +214,7 @@ function settings(){
   <p class="muted">${t('lastSave')}: ${last?ltr(last.slice(0,16).replace('T',' ')):'—'} · ${db.teachers.length} ${t('teachers')} · ${db.students.length} ${t('students')} · ${db.sessions.length} ${t('count')}</p>
   <div class="row"><button class="btn" onclick="download('madarek-backup-'+todayISO()+'.json',JSON.stringify(db,null,1),'application/json')">${t('download')}</button><label class="btn lt" style="flex-direction:row;color:var(--teal)">${t('restore')}<input type="file" accept=".json" id="imp" class="hide"></label></div></div>
   <div class="card"><h2>${t('policy')}</h2><label class="chk"><input type="checkbox" id="chg" ${db.settings.chargeAbsent?'checked':''}> ${t('chargeAbsent')}</label><br><label class="chk"><input type="checkbox" id="pay" ${db.settings.payOnSA?'checked':''}> ${t('payOnSA')}</label></div>
+  <div class="card"><h2>${t('contact')}</h2><div class="row"><label>${t('waNumber')}<input id="wa" dir="ltr" value="${esc(db.settings.whatsapp||'')}" placeholder="9715XXXXXXXX"></label><button class="btn" onclick="db.settings.whatsapp=val('wa').replace(/\\D/g,'');save();alert(t('saved'))">${t('save')}</button></div></div>
   <div class="card"><h2>${t('accounts')}</h2><div class="tw"><table><tr><th>${t('username')}</th><th>${t('password')}</th><th>${t('status')}</th><th>${t('name')}</th></tr>
   ${db.settings.users.map((u,i)=>`<tr><td>${ltr(u.user)}</td><td><input id="pw${i}" dir="ltr" value="${esc(u.pass)}"></td><td>${t(u.role)}</td><td><input id="nm${i}" value="${esc(u.name)}"></td></tr>`).join('')}</table></div><button class="btn" onclick="saveUsers()">${t('save')}</button></div>
   <div class="card"><h2>${t('demoData')}</h2><div class="row"><button class="btn lt" onclick="if(confirm('${t('loadDemo')}?')){seed();render()}">${t('loadDemo')}</button><button class="btn red" onclick="if(confirm(t('wipeQ'))&&confirm(t('confirmDel'))){const u=db.settings.users;db=blank();db.settings.users=u;save();render()}">${t('wipe')}</button></div></div>`;

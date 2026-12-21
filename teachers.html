@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#124C54">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Madarek | مدارك">
+<meta property="og:title" content="مدارك — ابحث عن معلم | Find a tutor">
+<meta property="og:description" content="معلمون متخصصون في منهج طالبك مع تقييمات حقيقية، واطلب حصة تجريبية مجانية.">
+<meta property="og:url" content="https://gido70.github.io/madarek-app/teachers.html">
+<meta property="og:image" content="https://gido70.github.io/madarek-app/assets/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Madarek logo">
+<meta property="og:locale" content="ar_AE">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://gido70.github.io/madarek-app/assets/og.jpg">
+<meta name="description" content="معلمون متخصصون في منهج طالبك مع تقييمات حقيقية، واطلب حصة تجريبية مجانية.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Madarek">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<title>Madarek — Find a tutor</title>
+<meta name="claude:search" content="Public tutor directory for the Madarek tutoring platform, in Arabic and English. Families filter tutors by curriculum and subject, read profiles with ratings and experience, and request a free trial lesson or message the admin on WhatsApp.">
+</head>
+<body>
+<script src="assets/core.js"></script>
+<script>document.write(topbar('<a class="pill" href="index.html" data-ar="الرئيسية" data-en="Home"></a>'))</script>
+<section class="section" style="padding-top:34px"><div class="wrap">
+<h2 data-i18n="findTeacher"></h2>
+<p class="sub" data-i18n="findSub"></p>
+<div class="filters">
+<select id="fc" onchange="render()"></select>
+<select id="fs" onchange="render()"></select>
+<input id="fq" type="search" oninput="render()">
+</div>
+<p class="muted" id="guar" style="text-align:center;margin:-6px 0 16px"></p>
+<div class="grid3" id="list"></div>
+</div></section>
+<footer class="site"><div class="wrap"><a href="legal.html" data-ar="الخصوصية والشروط" data-en="Privacy & terms"></a></div></footer>
+<script>
+const CURR=[['وزارة',{ar:'الوزارة',en:'MoE'}],['بريطاني',{ar:'البريطاني',en:'British'}],['أمريكي',{ar:'الأمريكي',en:'American'}],['IB',{ar:'IB',en:'IB'}]];
+const split=s=>String(s||'').split(/[،,]/).map(x=>x.trim()).filter(Boolean);
+function lessonsOf(id){return db.sessions.filter(s=>s.teacherId===id&&s.status==='done').length}
+function render(){
+  const fc=$('#fc'),fs=$('#fs'),fq=$('#fq');const c=fc.value,sj=fs.value;
+  fc.innerHTML=`<option value="">${t('anyCurr')}</option>`+CURR.map(([k,l])=>`<option value="${k}" ${k===c?'selected':''}>${l[LANG]}</option>`).join('');
+  const subs=[...new Set(db.teachers.filter(x=>x.active).flatMap(x=>split(x.subjects)))];
+  fs.innerHTML=`<option value="">${t('anySubj')}</option>`+subs.map(s=>`<option ${s===sj?'selected':''}>${esc(s)}</option>`).join('');
+  fq.placeholder=t('searchPh');$('#guar').textContent='✓ '+t('matchGuarantee');
+  const q=fq.value.trim().toLowerCase();
+  const list=db.teachers.filter(x=>x.active)
+    .filter(x=>!c||x.curricula.includes(c)||x.curricula.includes('كل'))
+    .filter(x=>!sj||split(x.subjects).includes(sj))
+    .filter(x=>!q||(x.name+' '+x.subjects+' '+(x.bio||'')).toLowerCase().includes(q))
+    .map(x=>({x,r:teacherRating(x.id)})).sort((a,b)=>b.r.avg-a.r.avg);
+  $('#list').innerHTML=list.length?list.map(({x,r})=>{
+    const ini=x.name.replace(/^أ\.\s*/,'').trim().charAt(0);
+    return `<div class="tcard"><div class="top"><div class="avatar">${esc(ini)}</div><div><h3>${esc(x.name)}</h3>
+      <div>${r.count?`<span class="stars">${stars(r.avg)}</span> <b>${r.avg.toFixed(1)}</b> <span class="muted">(${r.count} ${t('reviews')})</span>`:`<span class="muted">${t('noRating')}</span>`}</div></div></div>
+      <div class="tags">${split(x.subjects).map(s=>`<span>${esc(s)}</span>`).join('')}${split(x.curricula).map(s=>`<span>${esc(s)}</span>`).join('')}</div>
+      ${x.bio?`<p style="margin:0">${esc(x.bio)}</p>`:''}
+      <div class="muted">${x.experience?`${t('yearsExp')}: <b>${esc(x.experience)}</b> · `:''}${lessonsOf(x.id)} ${t('lessonsDone')}${x.languages?` · ${esc(x.languages)}`:''}</div>
+      ${x.video?`<a class="muted" href="${esc(x.video)}" target="_blank" rel="noopener">▶ ${t('video')}</a>`:''}
+      <button class="btn gold lg" onclick="trial('${x.id}')">${t('bookTrial')}</button>
+      ${db.settings.whatsapp?`<a class="btn wa lg" target="_blank" rel="noopener" href="https://wa.me/${esc(db.settings.whatsapp)}?text=${encodeURIComponent(t('bookTrial')+' — '+x.name)}">💬 ${t('viaWA')}</a>`:''}
+    </div>`}).join(''):`<p class="muted" style="text-align:center;grid-column:1/-1">—</p>`;
+  applyLang();
+}
+function trial(id){const x=T(id);
+  openDlg(t('trialTitle')+' — '+x.name,`<p class="muted">${t('trialFree')} · ${t('matchGuarantee')}</p><div class="grid2">
+  <label>${t('yourName')}<input id="l_p"></label><label>${t('studentName')}<input id="l_s"></label>
+  <label>${LANG==='ar'?'رقم الجوال':'Mobile'}<input id="l_ph" type="tel" dir="ltr" placeholder="05x xxx xxxx"></label><label>${LANG==='ar'?'الصف':'Grade'}<input id="l_g"></label>
+  <label class="full">${t('prefTime')}<input id="l_t"></label></div><p class="muted">${t('demoLocal')}</p>`,
+  [[t('sendReq'),'gold',()=>{if(!val('l_p')||!val('l_ph'))return;db.leads.push({id:'R-'+Date.now(),parent:val('l_p'),student:val('l_s'),phone:val('l_ph'),grade:val('l_g'),curriculum:$('#fc').value,subject:$('#fs').value,teacherId:id,time:val('l_t'),status:'new',date:todayISO()});save();
+    $('#dlgB').innerHTML=`<p><b>✓ ${t('reqSent')}</b></p>`;$('#dlgF').innerHTML=`<button class="btn" onclick="closeDlg()">OK</button>`}],
+   [LANG==='ar'?'إلغاء':'Cancel','lt',closeDlg]]);
+}
+applyLang();render();
+</script>
+</body>
+</html>

@@ -162,3 +162,33 @@ footer.site .wrap{display:flex;gap:18px;flex-wrap:wrap;justify-content:space-bet
  html[lang=ar] body{font-size:18px}
 }
 @media print{.topbar,.tabs,.banner,.noprint,#installBar,.btn{display:none!important}.card{border:none;box-shadow:none}body{background:#fff}}
+
+/* next-session hero (one-tap join) */
+.next{display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:linear-gradient(135deg,var(--teal),#0e3a40);color:#fff;border-radius:18px;padding:18px 22px;margin:0 0 16px;box-shadow:var(--sh)}
+.next.open{background:linear-gradient(135deg,#1f7a4a,#124C54);box-shadow:0 0 0 4px rgba(198,154,66,.5)}
+.nx-info{flex:1;min-width:220px;display:flex;flex-direction:column;gap:2px}
+.nx-lbl{color:var(--gold2);font-size:.85em;font-weight:700}
+.nx-sub{font-size:1.4em}
+.nx-cd{color:#dfe9ea}
+.nx-btn{font-size:1.25em;padding:14px 30px;border-radius:14px}
+.nx-btn.off{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);color:#cfdcdd;cursor:not-allowed}
+.nx-hint{width:100%;color:#cfdcdd;font-size:.8em}
+@media(max-width:600px){.nx-btn{width:100%;justify-content:center}}
+.stars{color:var(--gold);letter-spacing:1px}
+.stars.big{font-size:2em;text-align:center;margin:4px 0}
+.rate{margin-top:4px}
+.star{font-size:1.5em;background:none;border:none;color:#d6c39a;cursor:pointer;padding:0 3px;line-height:1}
+.star:hover,.star:hover~.star{color:var(--gold)}
+/* tutor directory */
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:18px}
+.filters input,.filters select{width:100%;padding:10px 12px;font-size:1em}
+.tcard{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:var(--sh);display:flex;flex-direction:column;gap:8px}
+.tcard .top{display:flex;gap:12px;align-items:center}
+.avatar{width:58px;height:58px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font-size:1.5em;font-weight:700;flex:none;border:3px solid var(--gold)}
+.tcard h3{margin:0}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tags span{background:#eef4f5;border-radius:20px;padding:0 10px;font-size:.8em;color:var(--teal)}
+.tcard .btn{justify-content:center}
+.wa{background:#1fa855;border-color:#1fa855}
+.wa:hover{background:#168a45}
+@media(max-width:600px){.hide-m{display:none}}
