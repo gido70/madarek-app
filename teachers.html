@@ -46,7 +46,8 @@
 </div></section>
 <footer class="site"><div class="wrap"><a href="legal.html" data-ar="الخصوصية والشروط" data-en="Privacy & terms"></a></div></footer>
 <script>
-const CURR=[['وزارة',{ar:'الوزارة',en:'MoE'}],['بريطاني',{ar:'البريطاني',en:'British'}],['أمريكي',{ar:'الأمريكي',en:'American'}],['IB',{ar:'IB',en:'IB'}]];
+const CURR=[['وزارة',{ar:'الوزارة',en:'MoE'}],['بريطاني',{ar:'البريطاني',en:'British'}],['أمريكي',{ar:'الأمريكي',en:'American'}],['IB',{ar:'IB',en:'IB'}],['exam',{ar:'التحضير للاختبارات (IELTS / SAT)',en:'Test prep (IELTS / SAT)'}]];
+const isExam=x=>/IELTS|SAT|TOEFL/i.test(x.subjects+' '+x.curricula);
 const split=s=>String(s||'').split(/[،,]/).map(x=>x.trim()).filter(Boolean);
 function lessonsOf(id){return db.sessions.filter(s=>s.teacherId===id&&s.status==='done').length}
 function render(){
@@ -57,7 +58,7 @@ function render(){
   fq.placeholder=t('searchPh');$('#guar').textContent='✓ '+t('matchGuarantee');
   const q=fq.value.trim().toLowerCase();
   const list=db.teachers.filter(x=>x.active)
-    .filter(x=>!c||x.curricula.includes(c)||x.curricula.includes('كل'))
+    .filter(x=>!c||(c==='exam'?isExam(x):(x.curricula.includes(c)||x.curricula.includes('كل'))))
     .filter(x=>!sj||split(x.subjects).includes(sj))
     .filter(x=>!q||(x.name+' '+x.subjects+' '+(x.bio||'')).toLowerCase().includes(q))
     .map(x=>({x,r:teacherRating(x.id)})).sort((a,b)=>b.r.avg-a.r.avg);
@@ -83,7 +84,9 @@ function trial(id){const x=T(id);
     $('#dlgB').innerHTML=`<p><b>✓ ${t('reqSent')}</b></p>`;$('#dlgF').innerHTML=`<button class="btn" onclick="closeDlg()">OK</button>`}],
    [LANG==='ar'?'إلغاء':'Cancel','lt',closeDlg]]);
 }
-applyLang();render();
+applyLang();
+if(new URLSearchParams(location.search).get('track')==='exam'){$('#fc').innerHTML='<option value="exam" selected></option>'}
+render();
 </script>
 </body>
 </html>

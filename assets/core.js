@@ -180,3 +180,5 @@ function seed(){
 }
 if(!db){db=blank();seed()}
 db.leads=db.leads||[];db.requests=db.requests||[];
+/* demo: add a test-prep (IELTS / SAT) tutor once, so the new track has a profile */
+if(!db.settings.examDemo&&!db.teachers.some(x=>/IELTS/i.test(x.subjects))){db.teachers.push({id:nextId('T'),name:'أ. هدى إبراهيم',subjects:'IELTS Academic، SAT Reading & Writing، لغة إنجليزية',curricula:'اختبارات IELTS / SAT، كل المناهج',rate:120,phone:'',email:'',permitNo:'PT-48215',permitExpiry:'2028-06-30',goodConduct:'2026-09-01',pin:'5555',active:true,experience:9,languages:'English، العربية',bio:'متخصصة في التحضير لاختبار IELTS Academic (الكتابة والمحادثة) وقسم القراءة والكتابة في SAT، مع اختبار تجريبي كامل كل أسبوعين.'});db.settings.examDemo=true;save()}
