@@ -2,7 +2,7 @@
    Replace the DB functions (load/save) with Supabase calls in phase 2. */
 'use strict';
 /* App version: bump on every release and add an entry to CHANGELOG.md */
-const APP_VERSION='1.10.1';
+const APP_VERSION='1.10.2';
 const KEY='madarek_db_v2';
 
 /* ================= i18n ================= */
