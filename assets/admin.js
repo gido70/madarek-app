@@ -8,7 +8,7 @@ const E='edit'; // css class hidden for viewers
 function shell(){
   document.body.innerHTML=topbar(auth?`<span class="who">${esc(auth.name)} · ${t(auth.role)}</span><button class="pill" onclick="setAuth(null);location.reload()" data-i18n="logout"></button>`:``)+
   (auth?`<div class="banner"><div class="wrap">${isViewer()?'👁 '+t('viewerNote')+' · ':''}<span data-i18n="demoMode"></span></div></div>
-  <nav class="tabs"><div class="wrap" id="tabs">${['dash','week','sessions','groups','teachers','students','payments','requests','reports'].concat(isViewer()?[]:['settings']).map(v=>`<button data-v="${v}" class="${v===view?'on':''}">${t(v)}</button>`).join('')}</div></nav>
+  <nav class="tabs"><div class="wrap" id="tabs">${['dash','week','sessions','groups','teachers','students','payments','requests','reports','ideas'].concat(isViewer()?[]:['settings']).map(v=>`<button data-v="${v}" class="${v===view?'on':''}">${t(v)}</button>`).join('')}</div></nav>
   <main class="app wrap" id="view"></main>`:`<div id="view"></div>`);
   document.body.classList.toggle('viewer',isViewer());
   applyLang();
@@ -17,7 +17,7 @@ function shell(){
 function render(){
   shell();
   if(!auth)return loginView();
-  ({dash,week,sessions,groups,teachers,students,payments,requests,reports,settings})[view]();
+  ({dash,week,sessions,groups,teachers,students,payments,requests,reports,ideas,settings})[view]();
 }
 
 /* ---------- login ---------- */
@@ -326,4 +326,25 @@ function awardDlg(sid){if(isViewer())return;const x=S(sid),m=todayISO().slice(0,
   openDlg(t('awardT')+' — '+x.name,`<div class="grid2"><label>${t('hours')}<input type="number" min="1" id="aw_h" value="2"></label><label class="full">${t('awardReason')}<input id="aw_r"></label></div><p class="muted">${t('awardUsed')}: <b>${used}</b> / ${cap} ${t('hr')}</p><div class="warnbox" id="aw_w"></div>`,
   [[t('save'),'gold',()=>{const h=+val('aw_h')||0;if(!h||!val('aw_r'))return;if(used+h>cap){const w=$('#aw_w');w.style.display='block';w.textContent=t('awardOver');return}
     const p={id:nextPay(),studentId:sid,pkg:'',hours:h,amount:0,method:'award',ref:val('aw_r'),status:'confirmed',date:todayISO(),by:auth.user};db.payments.push(p);applyPayment(p);save();closeDlg();render()}],[t('cancel'),'lt',closeDlg]]);
+}
+
+/* ---------- ideas index + changelog inside admin (v1.11.1) ---------- */
+let IDX={ideas:null,log:null},idxF='',idxQ='',idxTab='ideas';
+const mdInline=x=>esc(x).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|[\w./-]+)\)/g,(m,tx,u)=>/^https?:/.test(u)?`<a href="${u}" target="_blank" rel="noopener">${tx}</a>`:`<a href="https://github.com/gido70/madarek-app/blob/main/${u}" target="_blank" rel="noopener">${tx}</a>`);
+const mdRows=md=>md.split('\n').filter(l=>/^\|/.test(l)&&!/^\|[\s|:-]+\|$/.test(l)).map(l=>l.replace(/^\||\|$/g,'').split('|').map(c=>c.trim()));
+async function loadIdx(){try{const [a,b]=await Promise.all(['IDEAS.md','CHANGELOG.md'].map(f=>fetch(f+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'')));IDX={ideas:mdRows(a),log:mdRows(b)}}catch(e){IDX={ideas:[],log:[]}}if(view==='ideas')ideas()}
+function ideas(){
+  if(!IDX.ideas){$('#view').innerHTML=`<div class="card"><p class="muted">…</p></div>`;loadIdx();return}
+  const L=LANG==='ar';const ST=[['',L?'كل الحالات':'All'],['✅',L?'✅ منفّذة':'✅ Done'],['🔜',L?'🔜 مخططة':'🔜 Planned'],['💡',L?'💡 مقترحة':'💡 Suggested'],['❌',L?'❌ مرفوضة':'❌ Rejected'],['📌',L?'📌 معتمدة':'📌 Approved']];
+  const [h,...rows]=(idxTab==='ideas'?IDX.ideas:IDX.log)||[[]];
+  const q=idxQ.toLowerCase(),list=rows.filter(r=>(!idxF||idxTab!=='ideas'||(r[4]||'').includes(idxF))&&(!q||r.join(' ').toLowerCase().includes(q)));
+  const cnt=k=>(IDX.ideas||[]).slice(1).filter(r=>(r[4]||'').includes(k)).length;
+  $('#view').innerHTML=`<div class="card"><h2>📒 ${L?'فهرس الأفكار وسجل النسخ':'Ideas index & changelog'}</h2>
+  <p class="muted">${L?'يُقرأ مباشرة من ملفات المشروع على GitHub، ويتحدث تلقائياً مع كل نسخة جديدة.':'Read live from the project files on GitHub; updates with every release.'} · v${APP_VERSION}</p>
+  <div class="row noprint"><button class="btn ${idxTab==='ideas'?'':'lt'}" onclick="idxTab='ideas';ideas()">💡 ${L?'الأفكار':'Ideas'} (${Math.max(0,(IDX.ideas||[]).length-1)})</button><button class="btn ${idxTab==='log'?'':'lt'}" onclick="idxTab='log';ideas()">🗂 ${L?'سجل النسخ':'Changelog'} (${Math.max(0,(IDX.log||[]).length-1)})</button>
+  ${idxTab==='ideas'?`<select onchange="idxF=this.value;ideas()">${ST.map(([v,l])=>`<option value="${v}" ${idxF===v?'selected':''}>${l}${v?' ('+cnt(v)+')':''}</option>`).join('')}</select>`:''}
+  <input type="search" placeholder="${L?'بحث…':'Search…'}" value="${esc(idxQ)}" oninput="idxQ=this.value;clearTimeout(window._iq);window._iq=setTimeout(()=>{ideas();const e=document.querySelector('#view input[type=search]');e.focus();e.setSelectionRange(e.value.length,e.value.length)},300)">
+  <a class="btn lt" target="_blank" rel="noopener" href="https://github.com/gido70/madarek-app/blob/main/${idxTab==='ideas'?'IDEAS':'CHANGELOG'}.md">GitHub ↗</a></div>
+  <div class="tw"><table><tr>${(h||[]).map(c=>`<th>${mdInline(c)}</th>`).join('')}</tr>${(idxTab==='ideas'?[...list].reverse():list).map(r=>`<tr>${r.map((c,i)=>`<td class="${i===2||i===3?'wrapc':''}">${mdInline(c)}</td>`).join('')}</tr>`).join('')}</table></div>
+  ${list.length?'':`<p class="muted">—</p>`}</div>`;
 }

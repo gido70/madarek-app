@@ -2,7 +2,7 @@
    Replace the DB functions (load/save) with Supabase calls in phase 2. */
 'use strict';
 /* App version: bump on every release and add an entry to CHANGELOG.md */
-const APP_VERSION='1.11.0';
+const APP_VERSION='1.11.1';
 const KEY='madarek_db_v2';
 
 /* ================= i18n ================= */
@@ -265,7 +265,7 @@ function applyPayment(p){if(p.applied)return;const x=S(p.studentId);if(!x)return
 if(!db.settings.examDemo&&!db.teachers.some(x=>/IELTS/i.test(x.subjects))){db.teachers.push({id:nextId('T'),name:'أ. هدى إبراهيم',subjects:'IELTS Academic، SAT Reading & Writing، لغة إنجليزية',curricula:'اختبارات IELTS / SAT، كل المناهج',rate:120,phone:'',email:'',permitNo:'PT-48215',permitExpiry:'2028-06-30',goodConduct:'2026-09-01',pin:'5555',active:true,experience:9,languages:'English، العربية',bio:'متخصصة في التحضير لاختبار IELTS Academic (الكتابة والمحادثة) وقسم القراءة والكتابة في SAT، مع اختبار تجريبي كامل كل أسبوعين.'});db.settings.examDemo=true;save()}
 
 /* ---- v1.11.0: MoE streams, tutor availability, group classes, excellence awards ---- */
-Object.assign(I18N.ar,{stream:'المسار',anyStream:'كل المسارات',gen:'عام',adv:'متقدم',streamNote:'منهج الوزارة — الصفوف 9 إلى 12',
+Object.assign(I18N.ar,{ideas:'📒 الأفكار والنسخ',stream:'المسار',anyStream:'كل المسارات',gen:'عام',adv:'متقدم',streamNote:'منهج الوزارة — الصفوف 9 إلى 12',
  availT:'أوقات التوفر الأسبوعية',from:'من',to:'إلى',nextFree:'أقرب موعد متاح',noFree:'لا مواعيد متاحة خلال أسبوعين — يمكنك طلب قائمة انتظار',
  anyDay:'أي يوم',anyPeriod:'أي وقت',morning:'صباحاً (8–12)',afternoon:'بعد الظهر (12–17)',evening:'مساءً (17–22)',
  pickDate:'اختر اليوم من التقويم',modeT:'كيف نحدد الموعد؟',modeTeacher:'من الأوقات المتاحة للمعلم (مؤكد)',modeMine:'وقت يناسبني (يحتاج تنسيق)',
@@ -277,7 +277,7 @@ Object.assign(I18N.ar,{stream:'المسار',anyStream:'كل المسارات',g
  groupHourFactor:'الحصة الجماعية تُخصم من رصيد الطالب بنسبة (من الساعة)',groupPayFactor:'أجر المعلم للحصة الجماعية (مضاعف أجره)',groupSet:'الفصول الجماعية',
  overCap:'عدد الطلاب أكبر من سعة الفصل',groupTag:'👥 جماعي',
  award:'منحة تفوق',awardBtn:'🏅 منحة',awardT:'منح حصص مجانية لطالب متفوق',awardReason:'سبب المنحة (مثلاً: 98% في الرياضيات)',awardCap:'الحد الشهري لساعات المنح (للمنصة كلها)',awardUsed:'المستخدم هذا الشهر',awardOver:'تجاوز الحد الشهري للمنح',awardsSet:'منح التفوق'});
-Object.assign(I18N.en,{stream:'Stream',anyStream:'Any stream',gen:'General',adv:'Advanced',streamNote:'MoE curriculum — grades 9 to 12',
+Object.assign(I18N.en,{ideas:'📒 Ideas & versions',stream:'Stream',anyStream:'Any stream',gen:'General',adv:'Advanced',streamNote:'MoE curriculum — grades 9 to 12',
  availT:'Weekly availability',from:'From',to:'To',nextFree:'Next free slot',noFree:'No free slots in the next two weeks — you can join a waitlist',
  anyDay:'Any day',anyPeriod:'Any time',morning:'Morning (8–12)',afternoon:'Afternoon (12–17)',evening:'Evening (17–22)',
  pickDate:'Pick a day on the calendar',modeT:'How should we set the time?',modeTeacher:"From the tutor's free slots (confirmed)",modeMine:'A time that suits me (needs coordination)',
