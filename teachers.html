@@ -37,9 +37,13 @@
 <h2 data-i18n="findTeacher"></h2>
 <p class="sub" data-i18n="findSub"></p>
 <div class="filters">
+<select id="fk" onchange="render()"></select>
 <select id="fc" onchange="render()"></select>
 <select id="fs" onchange="render()"></select>
 <select id="fg" onchange="render()"></select>
+<select id="fst" onchange="render()"></select>
+<select id="fd" onchange="render()"></select>
+<select id="fp" onchange="render()"></select>
 <input id="fq" type="search" oninput="render()">
 </div>
 <p class="muted" id="guar" style="text-align:center;margin:-6px 0 16px"></p>
@@ -51,44 +55,85 @@ const CURR=[['وزارة',{ar:'الوزارة',en:'MoE'}],['بريطاني',{ar:
 const isExam=x=>/IELTS|SAT|TOEFL/i.test(x.subjects+' '+x.curricula);
 const split=s=>String(s||'').split(/[،,]/).map(x=>x.trim()).filter(Boolean);
 function lessonsOf(id){return db.sessions.filter(s=>s.teacherId===id&&s.status==='done').length}
+function sel(id,list,cur){$(id).innerHTML=list.map(([v,l])=>`<option value="${v}" ${String(v)===String(cur)?'selected':''}>${l}</option>`).join('')}
 function render(){
-  const fc=$('#fc'),fs=$('#fs'),fq=$('#fq'),fg=$('#fg');const c=fc.value,sj=fs.value,gr=+fg.value||0;
+  const fc=$('#fc'),fs=$('#fs'),fq=$('#fq'),fg=$('#fg');const c=fc.value,sj=fs.value,gr=+fg.value||0,kind=$('#fk').value||'p',stv=$('#fst').value,dv=$('#fd').value,pv=$('#fp').value;
   fg.innerHTML=gradeOpts(gr).replace('<option value="">—</option>',`<option value="">${t('anyGrade')}</option>`);
   fc.innerHTML=`<option value="">${t('anyCurr')}</option>`+CURR.map(([k,l])=>`<option value="${k}" ${k===c?'selected':''}>${l[LANG]}</option>`).join('');
+  sel('#fk',[['p','👤 '+t('private1')],['g','👥 '+t('groupK')]],kind);
+  const showSt=(!c||c==='وزارة')&&hasG912(gr);sel('#fst',[['',t('anyStream')],...STREAMS.map(k=>[k,(LANG==='ar'?'المسار ':'')+t(k)])],showSt?stv:'');$('#fst').style.display=showSt?'':'none';$('#fst').title=t('streamNote');
+  sel('#fd',[['',t('anyDay')],...DAYS[LANG].map((d,i)=>[i,d])],dv);sel('#fp',[['',t('anyPeriod')],...Object.keys(PERIODS).map(k=>[k,t(k)])],pv);
+  const st=showSt?stv:'';
   const subs=[...new Set(db.teachers.filter(x=>x.active).flatMap(x=>split(x.subjects)))];
   fs.innerHTML=`<option value="">${t('anySubj')}</option>`+subs.map(s=>`<option ${s===sj?'selected':''}>${esc(s)}</option>`).join('');
   fq.placeholder=t('searchPh');$('#guar').textContent='✓ '+t('matchGuarantee');
   const q=fq.value.trim().toLowerCase();
+  if(kind==='g')return renderGroups(c,sj,gr,st,dv,pv,q);
   const list=db.teachers.filter(x=>x.active)
     .filter(x=>!c||(c==='exam'?isExam(x):(x.curricula.includes(c)||x.curricula.includes('كل'))))
     .filter(x=>!sj||split(x.subjects).includes(sj))
     .filter(x=>!gr||(x.stages||[]).includes(stageOf(gr)))
+    .filter(x=>!st||streamsOf(x).includes(st))
+    .filter(x=>(dv===''&&!pv)||availMatch(x,dv,pv))
     .filter(x=>!q||(x.name+' '+x.subjects+' '+(x.bio||'')).toLowerCase().includes(q))
-    .map(x=>({x,r:teacherRating(x.id)})).sort((a,b)=>b.r.avg-a.r.avg);
-  $('#list').innerHTML=list.length?list.map(({x,r})=>{
+    .map(x=>({x,r:teacherRating(x.id),nf:nextFree(x.id)})).sort((a,b)=>(!!b.nf-!!a.nf)||b.r.avg-a.r.avg);
+  $('#list').innerHTML=list.length?list.map(({x,r,nf})=>{
     const ini=x.name.replace(/^أ\.\s*/,'').trim().charAt(0);
     return `<div class="tcard"><div class="top"><div class="avatar">${esc(ini)}</div><div><h3>${esc(x.name)}</h3>
       <div>${r.count?`<span class="stars">${stars(r.avg)}</span> <b>${r.avg.toFixed(1)}</b> <span class="muted">(${r.count} ${t('reviews')})</span>`:`<span class="muted">${t('noRating')}</span>`}</div></div></div>
-      <div class="tags">${split(x.subjects).map(s=>`<span>${esc(s)}</span>`).join('')}${split(x.curricula).map(s=>`<span>${esc(s)}</span>`).join('')}${stageTags(x).map(s=>`<span class="stg">🎓 ${esc(s)}</span>`).join('')}</div>
+      <div class="tags">${split(x.subjects).map(s=>`<span>${esc(s)}</span>`).join('')}${split(x.curricula).map(s=>`<span>${esc(s)}</span>`).join('')}${stageTags(x).map(s=>`<span class="stg">🎓 ${esc(s)}</span>`).join('')}${streamsOf(x).map(k=>`<span class="stg">${esc(streamTag(k))}</span>`).join('')}</div>
       ${x.bio?`<p style="margin:0">${esc(x.bio)}</p>`:''}
       <div class="muted">${x.experience?`${t('yearsExp')}: <b>${esc(x.experience)}</b> · `:''}${lessonsOf(x.id)} ${t('lessonsDone')}${x.languages?` · ${esc(x.languages)}`:''}</div>
+      <div class="avl ${nf?'ok':'no'}">${nf?`🟢 ${t('nextFree')}: <b>${fmtSlot(nf.date,nf.time)}</b>`:`🔴 ${t('noFree')}`}</div>
       ${x.video?`<a class="muted" href="${esc(x.video)}" target="_blank" rel="noopener">▶ ${t('video')}</a>`:''}
-      <button class="btn gold lg" onclick="trial('${x.id}')">${t('bookTrial')}</button>
+      <button class="btn gold lg" onclick="trial('${x.id}')">${nf?t('bookTrial'):t('waitlist')}</button>
       ${db.settings.whatsapp?`<a class="btn wa lg" target="_blank" rel="noopener" href="https://wa.me/${esc(db.settings.whatsapp)}?text=${encodeURIComponent(t('bookTrial')+' — '+x.name)}">💬 ${t('viaWA')}</a>`:''}
     </div>`}).join(''):`<p class="muted" style="text-align:center;grid-column:1/-1">—</p>`;
   applyLang();
 }
-function trial(id){const x=T(id);
-  openDlg(t('trialTitle')+' — '+x.name,`<p class="muted">${t('trialFree')} · ${t('matchGuarantee')}</p><div class="grid2">
-  <label>${t('yourName')}<input id="l_p"></label><label>${t('studentName')}<input id="l_s"></label>
-  <label>${LANG==='ar'?'رقم الجوال':'Mobile'}<input id="l_ph" type="tel" dir="ltr" placeholder="05x xxx xxxx"></label><label>${t('gradeT')}<select id="l_g">${gradeOpts(+$('#fg').value||0)}</select></label>
-  <label class="full">${t('prefTime')}<input id="l_t"></label></div><p class="muted">${t('demoLocal')}</p>`,
-  [[t('sendReq'),'gold',()=>{if(!val('l_p')||!val('l_ph'))return;db.leads.push({id:'R-'+Date.now(),parent:val('l_p'),student:val('l_s'),phone:val('l_ph'),grade:gradeLabel(+val('l_g')),curriculum:$('#fc').value,subject:$('#fs').value,teacherId:id,time:val('l_t'),status:'new',date:todayISO()});save();
-    $('#dlgB').innerHTML=`<p><b>✓ ${t('reqSent')}</b></p>`;$('#dlgF').innerHTML=`<button class="btn" onclick="closeDlg()">OK</button>`}],
-   [LANG==='ar'?'إلغاء':'Cancel','lt',closeDlg]]);
+function renderGroups(c,sj,gr,st,dv,pv,q){
+  const list=db.groups.filter(g=>g.open!==false).filter(g=>!c||(c==='exam'?g.curriculum==='exam':g.curriculum===c))
+   .filter(g=>!sj||split(T(g.teacherId)?.subjects).includes(sj)||g.subject.includes(sj)).filter(g=>!gr||+g.gradeNo===gr).filter(g=>!st||g.stream===st)
+   .filter(g=>dv===''||+g.day===+dv).filter(g=>!pv||(toMin(g.time)>=PERIODS[pv][0]&&toMin(g.time)<PERIODS[pv][1])).filter(g=>!q||(g.name+' '+g.subject).toLowerCase().includes(q));
+  $('#list').innerHTML=`<p class="muted" style="grid-column:1/-1;text-align:center">${t('groupNote')}</p>`+(list.length?list.map(g=>{const left=g.cap-groupTaken(g),tc=T(g.teacherId);
+    return`<div class="tcard"><div class="top"><div class="avatar">👥</div><div><h3>${esc(g.name)}</h3><div class="muted">${esc(tc?tc.name:'')}</div></div></div>
+    <div class="tags"><span>${esc(g.subject)}</span>${g.gradeNo?`<span class="stg">🎓 ${gradeLabel(g.gradeNo)}</span>`:''}${g.stream?`<span class="stg">${esc(streamTag(g.stream))}</span>`:''}</div>
+    <div>🗓 ${t('weekly')}: <b>${DAYS[LANG][g.day]} · ${ltr(g.time)}</b> · ${g.duration} ${t('minutes')}</div>
+    <div class="avl ${left>0?'ok':'no'}">${left>0?`🟢 <b>${left}</b> ${t('seatsLeft')} / ${g.cap}`:`🔴 ${t('full')}`}</div>
+    <button class="btn gold lg" onclick="joinGroup('${g.id}')">${left>0?t('joinGroup'):t('waitlist')}</button></div>`}).join(''):`<p class="muted" style="text-align:center;grid-column:1/-1">—</p>`);
+  applyLang();
 }
+function leadForm(extra){return`<div class="grid2"><label>${t('yourName')}<input id="l_p"></label><label>${t('studentName')}<input id="l_s"></label>
+  <label>${LANG==='ar'?'رقم الجوال':'Mobile'}<input id="l_ph" type="tel" dir="ltr" placeholder="05x xxx xxxx"></label><label>${t('gradeT')}<select id="l_g" onchange="syncStream()">${gradeOpts(+$('#fg').value||0)}</select></label>
+  <label id="l_stw">${t('stream')}<select id="l_st"><option value="">—</option>${STREAMS.map(k=>`<option value="${k}" ${$('#fst').value===k?'selected':''}>${t(k)}</option>`).join('')}</select></label>${extra||''}</div><p class="muted">${t('demoLocal')}</p>`}
+function syncStream(){const g=+val('l_g')||0;const w=$('#l_stw');if(w)w.style.display=(g&&g<9)||($('#fc').value&&$('#fc').value!=='وزارة')?'none':''}
+function sentOK(){$('#dlgB').innerHTML=`<p><b>✓ ${t('reqSent')}</b></p>`;$('#dlgF').innerHTML=`<button class="btn" onclick="closeDlg()">OK</button>`}
+function baseLead(){return{id:'R-'+Date.now(),parent:val('l_p'),student:val('l_s'),phone:val('l_ph'),grade:gradeLabel(+val('l_g')),stream:val('l_st'),curriculum:$('#fc').value,subject:$('#fs').value,status:'new',date:todayISO()}}
+let SLOT='';
+function trial(id){const x=T(id),nf=nextFree(id);SLOT='';
+  const d0=nf?nf.date:todayISO(),max=(()=>{const d=new Date();d.setDate(d.getDate()+30);return iso(d)})();
+  openDlg(t('trialTitle')+' — '+x.name,`<p class="muted">${t('trialFree')} · ${t('matchGuarantee')}</p>`+leadForm(`
+  <div class="full"><b>${t('modeT')}</b><div class="modes"><label class="chk"><input type="radio" name="l_mode" value="teacher" ${nf?'checked':''} onchange="slotUI('${id}')"> ${t('modeTeacher')}</label><label class="chk"><input type="radio" name="l_mode" value="mine" ${nf?'':'checked'} onchange="slotUI('${id}')"> ${t('modeMine')}</label></div></div>
+  <label>📅 ${t('pickDate')}<input type="date" id="l_d" min="${todayISO()}" max="${max}" value="${d0}" onchange="slotUI('${id}')"></label>
+  <label id="l_tw">${t('myTime')}<input type="time" id="l_t" value="17:00" step="1800" onchange="slotUI('${id}')"></label>
+  <div class="full" id="l_slots"></div>`),
+  [[t('sendReq'),'gold',()=>{if(!val('l_p')||!val('l_ph'))return;const mode=document.querySelector('[name=l_mode]:checked').value,date=val('l_d');
+     if(mode==='teacher'&&!SLOT){$('#l_slots').insertAdjacentHTML('afterbegin',`<p class="bad">${t('pickSlot')}</p>`);return}
+     const time=mode==='teacher'?SLOT:val('l_t'),ok=mode==='teacher'||freeAt(id,date,time);
+     db.leads.push({...baseLead(),teacherId:id,type:'trial',when:date+' '+time,time:fmtSlot(date,time),mode:ok?'confirmed':'coord'});save();sentOK()}],
+   [LANG==='ar'?'إلغاء':'Cancel','lt',closeDlg]]);syncStream();slotUI(id);
+}
+function pickSlot(b){SLOT=b.dataset.t;document.querySelectorAll('.slotb').forEach(x=>x.classList.toggle('on',x===b))}
+function slotUI(id){const mode=(document.querySelector('[name=l_mode]:checked')||{}).value,date=val('l_d'),box=$('#l_slots');$('#l_tw').style.display=mode==='mine'?'':'none';SLOT='';
+  if(mode==='teacher'){const f=freeSlots(id,date);box.innerHTML=`<b>${t('freeSlots')} (${dayName(date)}):</b><div class="slots">${f.length?f.map(tm=>`<button type="button" class="slotb" data-t="${tm}" onclick="pickSlot(this)">${tm}</button>`).join(''):`<p class="muted">${t('noSlots')}</p>`}</div>`;return}
+  const tm=val('l_t');if(freeAt(id,date,tm)){box.innerHTML=`<p class="good">✓ ${T(id).name} — ${fmtSlot(date,tm)}</p>`;return}
+  const alt=db.teachers.filter(x=>x.active&&x.id!==id&&freeAt(x.id,date,tm)&&split(x.subjects).some(s=>split(T(id).subjects).includes(s)||!$('#fs').value||s===$('#fs').value));
+  box.innerHTML=`<div class="alert am">⚠ ${t('busyWarn')}</div>${alt.length?`<b>${t('altT')}:</b><div class="slots">${alt.map(a=>`<button type="button" class="slotb" onclick="closeDlg();trial('${a.id}')">${esc(a.name)}</button>`).join('')}</div>`:''}`}
+function joinGroup(gid){const g=G(gid),left=g.cap-groupTaken(g);
+  openDlg((left>0?t('joinGroup'):t('waitlist'))+' — '+g.name,`<p class="muted">🗓 ${DAYS[LANG][g.day]} · ${g.time} · ${esc(T(g.teacherId)?.name||'')} · ${left>0?left+' '+t('seatsLeft'):t('full')}</p>`+leadForm(),
+  [[t('sendReq'),'gold',()=>{if(!val('l_p')||!val('l_ph'))return;db.leads.push({...baseLead(),teacherId:g.teacherId,type:'group',groupId:g.id,time:DAYS[LANG][g.day]+' '+g.time,mode:left>0?'confirmed':'waitlist',subject:g.subject});save();sentOK()}],[LANG==='ar'?'إلغاء':'Cancel','lt',closeDlg]]);syncStream()}
 applyLang();
-if(new URLSearchParams(location.search).get('track')==='exam'){$('#fc').innerHTML='<option value="exam" selected></option>'}
+const QS=new URLSearchParams(location.search);if(QS.get('track')==='exam'){$('#fc').innerHTML='<option value="exam" selected></option>'}if(QS.get('kind')==='g'){$('#fk').innerHTML='<option value="g" selected></option>'}
 render();
 </script>
 </body>

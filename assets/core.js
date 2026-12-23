@@ -2,7 +2,7 @@
    Replace the DB functions (load/save) with Supabase calls in phase 2. */
 'use strict';
 /* App version: bump on every release and add an entry to CHANGELOG.md */
-const APP_VERSION='1.10.3';
+const APP_VERSION='1.11.0';
 const KEY='madarek_db_v2';
 
 /* ================= i18n ================= */
@@ -142,8 +142,9 @@ const dayName=s=>DAYS[LANG][new Date(s+'T00:00').getDay()];
 const toMin=x=>{const[a,b]=(x||'0:0').split(':');return +a*60+ +b};
 const fmtH=m=>(Math.round(m/6)/10).toLocaleString('en-US')+' '+t('hr');
 const num=n=>Math.round(n).toLocaleString('en-US');
-const usedMin=s=>s.status==='done'?(+s.actualMin||+s.duration):(s.status==='student_absent'&&db.settings.chargeAbsent?+s.duration:0);
-const payMin=s=>s.status==='done'?(+s.actualMin||+s.duration):(s.status==='student_absent'?+s.duration*(+(db.settings.saTeacherPct??0))/100:0);
+const gF=s=>s.gkey?(+db.settings.groupHourFactor||0.5):1; // group lesson costs a fraction of a private hour
+const usedMin=s=>(s.status==='done'?(+s.actualMin||+s.duration):(s.status==='student_absent'&&db.settings.chargeAbsent?+s.duration:0))*gF(s);
+const payMin=s=>s.gkey?groupPayMin(s):s.status==='done'?(+s.actualMin||+s.duration):(s.status==='student_absent'?+s.duration*(+(db.settings.saTeacherPct??0))/100:0);
 const weekStart=d=>{const x=new Date(d+'T00:00');x.setDate(x.getDate()-x.getDay());return iso(x)}; // Sunday
 const inWeek=(s,ws)=>{const e=new Date(ws+'T00:00');e.setDate(e.getDate()+7);return s.date>=ws&&s.date<iso(e)};
 const teacherDue=(id,ws)=>{const x=T(id);const m=db.sessions.filter(s=>s.teacherId===id&&inWeek(s,ws)).reduce((a,s)=>a+payMin(s),0);return{m,amt:m/60*(+x.rate||0)}};
@@ -177,7 +178,7 @@ const setAuth=a=>a?sessionStorage.setItem(AUTH_KEY,JSON.stringify(a)):sessionSto
 /* ================= topbar ================= */
 function topbar(extra){
   return `<header class="topbar"><div class="wrap">
-  <div class="tb-start">${extra||''}<button class="pill" id="installBtn" hidden data-i18n="install"></button></div>
+  <div class="tb-start">${extra||''}${/guide\.html$/.test(location.pathname)?'':`<a class="pill" href="guide.html" data-ar="📖 الدليل" data-en="📖 Guide"></a>`}<button class="pill" id="installBtn" hidden data-i18n="install"></button></div>
   <a class="logo-badge" href="index.html" aria-label="Madarek"><img src="assets/logo.png" alt="مدارك Madarek"></a>
   <div class="tb-end"><button class="pill gold lang" onclick="toggleLang()" data-i18n="lang"></button></div></div></header>`+updBar()+backBar();
 }
@@ -256,9 +257,63 @@ const roomOf=s=>db.settings.rooms.find(r=>r.id===s.roomId);
 const sessLink=s=>s.link||((roomOf(s)||{}).link)||'';
 const overlap=(a,b)=>a.date===b.date&&toMin(a.time)<toMin(b.time)+ +b.duration&&toMin(b.time)<toMin(a.time)+ +a.duration;
 function freeRoom(s,ign){const busy=db.sessions.filter(x=>x.id!==ign&&x.status!=='cancelled'&&x.roomId&&overlap(x,s)).map(x=>x.roomId);return db.settings.rooms.find(r=>!busy.includes(r.id))}
-function peakOf(list){let pk=0;const by={};list.filter(x=>x.status!=='cancelled').forEach(x=>(by[x.date]=by[x.date]||[]).push(x));Object.values(by).forEach(d=>{const ev=[];d.forEach(x=>{ev.push([toMin(x.time),1]);ev.push([toMin(x.time)+ +x.duration,-1])});ev.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);let c=0;ev.forEach(e=>{c+=e[1];pk=Math.max(pk,c)})});return pk}
+function peakOf(list){let pk=0;const by={},seen=new Set();list.filter(x=>x.status!=='cancelled'&&(!x.gkey||!seen.has(x.gkey)&&seen.add(x.gkey))).forEach(x=>(by[x.date]=by[x.date]||[]).push(x));Object.values(by).forEach(d=>{const ev=[];d.forEach(x=>{ev.push([toMin(x.time),1]);ev.push([toMin(x.time)+ +x.duration,-1])});ev.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);let c=0;ev.forEach(e=>{c+=e[1];pk=Math.max(pk,c)})});return pk}
 if(!db.settings.roomsAssigned){db.sessions.filter(x=>x.status==='scheduled').sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).forEach(x=>{if(!x.roomId){const r=freeRoom(x,x.id);if(r)x.roomId=r.id}});db.settings.roomsAssigned=true;save()}
 const nextPay=()=>'P-'+String(db.payments.length+1).padStart(4,'0');
 function applyPayment(p){if(p.applied)return;const x=S(p.studentId);if(!x)return;x.hoursPurchased=(+x.hoursPurchased||0)+ +p.hours;p.applied=true}
 /* demo: add a test-prep (IELTS / SAT) tutor once, so the new track has a profile */
 if(!db.settings.examDemo&&!db.teachers.some(x=>/IELTS/i.test(x.subjects))){db.teachers.push({id:nextId('T'),name:'أ. هدى إبراهيم',subjects:'IELTS Academic، SAT Reading & Writing، لغة إنجليزية',curricula:'اختبارات IELTS / SAT، كل المناهج',rate:120,phone:'',email:'',permitNo:'PT-48215',permitExpiry:'2028-06-30',goodConduct:'2026-09-01',pin:'5555',active:true,experience:9,languages:'English، العربية',bio:'متخصصة في التحضير لاختبار IELTS Academic (الكتابة والمحادثة) وقسم القراءة والكتابة في SAT، مع اختبار تجريبي كامل كل أسبوعين.'});db.settings.examDemo=true;save()}
+
+/* ---- v1.11.0: MoE streams, tutor availability, group classes, excellence awards ---- */
+Object.assign(I18N.ar,{stream:'المسار',anyStream:'كل المسارات',gen:'عام',adv:'متقدم',streamNote:'منهج الوزارة — الصفوف 9 إلى 12',
+ availT:'أوقات التوفر الأسبوعية',from:'من',to:'إلى',nextFree:'أقرب موعد متاح',noFree:'لا مواعيد متاحة خلال أسبوعين — يمكنك طلب قائمة انتظار',
+ anyDay:'أي يوم',anyPeriod:'أي وقت',morning:'صباحاً (8–12)',afternoon:'بعد الظهر (12–17)',evening:'مساءً (17–22)',
+ pickDate:'اختر اليوم من التقويم',modeT:'كيف نحدد الموعد؟',modeTeacher:'من الأوقات المتاحة للمعلم (مؤكد)',modeMine:'وقت يناسبني (يحتاج تنسيق)',
+ freeSlots:'الأوقات المتاحة في هذا اليوم',noSlots:'المعلم غير متاح في هذا اليوم. جرّب يوماً آخر أو اختر «وقت يناسبني».',myTime:'الوقت المناسب لي',
+ busyWarn:'هذا المعلم غير متاح في الوقت الذي اخترته. سيُرسل طلبك كقائمة انتظار، أو اختر أحد المعلمين المتاحين:',altT:'معلمون متاحون في وقتك',
+ waitlist:'قائمة انتظار',confirmedSlot:'موعد من أوقات المعلم',needsCoord:'يحتاج تنسيق',pickSlot:'اختر وقتاً',
+ lessonType:'نوع الحصص',private1:'حصص فردية',groupK:'فصول جماعية',groups:'الفصول الجماعية',groupName:'اسم الفصل',cap:'السعة',seats:'المقاعد',seatsLeft:'مقاعد متبقية',full:'مكتمل',
+ joinGroup:'احجز مقعداً',newGroup:'+ فصل جماعي',schedGroup:'جدولة حصة للفصل',members:'الطلاب المسجلون',weekly:'الموعد الأسبوعي',groupNote:'الحصة الجماعية تُخصم من رصيد الطالب بنسبة من الساعة الخاصة، والمعلم يأخذ أجراً أعلى للحصة.',
+ groupHourFactor:'الحصة الجماعية تُخصم من رصيد الطالب بنسبة (من الساعة)',groupPayFactor:'أجر المعلم للحصة الجماعية (مضاعف أجره)',groupSet:'الفصول الجماعية',
+ overCap:'عدد الطلاب أكبر من سعة الفصل',groupTag:'👥 جماعي',
+ award:'منحة تفوق',awardBtn:'🏅 منحة',awardT:'منح حصص مجانية لطالب متفوق',awardReason:'سبب المنحة (مثلاً: 98% في الرياضيات)',awardCap:'الحد الشهري لساعات المنح (للمنصة كلها)',awardUsed:'المستخدم هذا الشهر',awardOver:'تجاوز الحد الشهري للمنح',awardsSet:'منح التفوق'});
+Object.assign(I18N.en,{stream:'Stream',anyStream:'Any stream',gen:'General',adv:'Advanced',streamNote:'MoE curriculum — grades 9 to 12',
+ availT:'Weekly availability',from:'From',to:'To',nextFree:'Next free slot',noFree:'No free slots in the next two weeks — you can join a waitlist',
+ anyDay:'Any day',anyPeriod:'Any time',morning:'Morning (8–12)',afternoon:'Afternoon (12–17)',evening:'Evening (17–22)',
+ pickDate:'Pick a day on the calendar',modeT:'How should we set the time?',modeTeacher:"From the tutor's free slots (confirmed)",modeMine:'A time that suits me (needs coordination)',
+ freeSlots:'Free slots on this day',noSlots:'The tutor is not available on this day. Try another day or choose “A time that suits me”.',myTime:'My preferred time',
+ busyWarn:'This tutor is not free at the time you chose. Your request will go on a waitlist, or pick an available tutor:',altT:'Tutors free at your time',
+ waitlist:'Waitlist',confirmedSlot:"Tutor's free slot",needsCoord:'Needs coordination',pickSlot:'Pick a time',
+ lessonType:'Lesson type',private1:'One-to-one',groupK:'Group classes',groups:'Group classes',groupName:'Class name',cap:'Capacity',seats:'Seats',seatsLeft:'seats left',full:'Full',
+ joinGroup:'Book a seat',newGroup:'+ Group class',schedGroup:'Schedule a class session',members:'Enrolled students',weekly:'Weekly slot',groupNote:'A group lesson uses a fraction of a private hour from the balance; the tutor earns a higher rate for it.',
+ groupHourFactor:'A group lesson uses this fraction of an hour from the balance',groupPayFactor:"Tutor pay for a group lesson (× their rate)",groupSet:'Group classes',
+ overCap:'More students than the class capacity',groupTag:'👥 Group',
+ award:'Excellence award',awardBtn:'🏅 Award',awardT:'Grant free lessons to a top student',awardReason:'Reason (e.g. 98% in maths)',awardCap:'Monthly cap of award hours (whole platform)',awardUsed:'Used this month',awardOver:'Monthly award cap exceeded',awardsSet:'Excellence awards'});
+const STREAMS=['gen','adv'];
+const hasG912=g=>!g||g>=9;
+function streamsOf(x){if(x.streams)return x.streams;const c=String(x.curricula||x.curriculum||'');if(/متقدم|advanced/i.test(c))return['adv'];if(/عام|general/i.test(c))return['gen'];if(/وزارة|كل/.test(c))return['gen','adv'];return[]}
+const streamTag=k=>k?(LANG==='ar'?'مسار ':'')+t(k):'';
+function groupPayMin(s){if(!s.glead)return 0;const g=db.sessions.filter(x=>x.gkey===s.gkey);const held=g.some(x=>x.status==='done'||x.status==='student_absent');return held?+s.duration*(+db.settings.groupPayFactor||1.5):0}
+/* availability: [{d:0..6,from:'16:00',to:'21:00'}] */
+const PERIODS={morning:[480,720],afternoon:[720,1020],evening:[1020,1320]};
+function freeSlots(tid,date,dur){dur=dur||60;const x=T(tid);if(!x)return[];const wd=new Date(date+'T00:00').getDay(),now=Date.now();const out=[];
+  (x.avail||[]).filter(a=>+a.d===wd).forEach(a=>{for(let m=toMin(a.from);m+dur<=toMin(a.to);m+=60){const time=pad(Math.floor(m/60))+':'+pad(m%60);const s={date,time,duration:dur};
+    if(new Date(date+'T'+time).getTime()<now+3600000)continue;if(db.sessions.some(y=>y.teacherId===tid&&y.status!=='cancelled'&&overlap(y,s)))continue;out.push(time)}});return out}
+function nextFree(tid){for(let i=0;i<14;i++){const d=new Date();d.setDate(d.getDate()+i);const ds=iso(d),f=freeSlots(tid,ds);if(f.length)return{date:ds,time:f[0]}}return null}
+function freeAt(tid,date,time,dur){const x=T(tid);if(!x||!date||!time)return false;const wd=new Date(date+'T00:00').getDay(),m=toMin(time),e=m+(dur||60);
+  if(!(x.avail||[]).some(a=>+a.d===wd&&toMin(a.from)<=m&&e<=toMin(a.to)))return false;return!db.sessions.some(y=>y.teacherId===tid&&y.status!=='cancelled'&&overlap(y,{date,time,duration:dur||60}))}
+function availMatch(x,day,per){const av=x.avail||[];return av.some(a=>(day===''||+a.d===+day)&&(!per||(toMin(a.from)<PERIODS[per][1]&&toMin(a.to)>PERIODS[per][0])))}
+const fmtSlot=(d,tm)=>dayName(d)+' '+d.slice(5).split('-').reverse().join('/')+' · '+tm;
+const awardHoursMonth=m=>db.payments.filter(p=>p.method==='award'&&p.date.startsWith(m)).reduce((a,p)=>a+ +p.hours,0);
+if(!db.settings.v11){
+  const AV={'T-001':[0,1,2,3,4].map(d=>({d,from:'16:00',to:'21:00'})),'T-002':[1,3].map(d=>({d,from:'15:00',to:'19:00'})),'T-003':[0,2,4].map(d=>({d,from:'17:00',to:'22:00'})).concat([{d:6,from:'10:00',to:'14:00'}]),'T-004':[0,1,2,3,4,6].map(d=>({d,from:'09:00',to:'13:00'})),'T-005':[5,6].map(d=>({d,from:'10:00',to:'18:00'}))};
+  db.teachers.forEach(x=>{if(!x.avail)x.avail=AV[x.id]||[0,2,4].map(d=>({d,from:'16:00',to:'20:00'}));if(!x.streams)x.streams=streamsOf(x)});
+  db.students.forEach(x=>{if(x.stream==null){const k=streamsOf(x);x.stream=/وزارة/.test(x.curriculum||'')&&k.length===1?k[0]:''}});
+  Object.assign(db.settings,{groupHourFactor:0.5,groupPayFactor:1.5,awardCap:8});
+  db.groups=db.groups||[];if(!db.groups.length&&db.teachers[0]){const sids=db.students.filter(x=>x.gradeNo>=9&&/وزارة/.test(x.curriculum||'')).map(x=>x.id);
+    db.groups.push({id:'G-001',name:'رياضيات الصف 10 متقدم — مراجعة الفصل الثاني',teacherId:'T-001',subject:'رياضيات - متقدم',curriculum:'وزارة',gradeNo:10,stream:'adv',cap:6,day:6,time:'11:00',duration:90,studentIds:sids.slice(0,2),open:true},
+      {id:'G-002',name:'IELTS Writing — مجموعة مسائية',teacherId:db.teachers.find(x=>/IELTS/.test(x.subjects))?.id||'T-005',subject:'IELTS Writing',curriculum:'exam',gradeNo:12,stream:'',cap:5,day:2,time:'19:00',duration:60,studentIds:[],open:true})}
+  db.settings.v11=true;save()}
+db.groups=db.groups||[];
+const G=id=>db.groups.find(x=>x.id===id);
+const groupTaken=g=>(g.studentIds||[]).length;

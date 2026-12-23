@@ -27,7 +27,7 @@ function loginView(){
 function card(s,teacherMode){
   const other=teacherMode?S(s.studentId):T(s.teacherId),future=new Date(s.date+'T'+endTime(s))>new Date();
   return `<div class="sess-card ${s.status}"><div class="when"><b>${dayName(s.date)} ${ltr(s.date.slice(5))}</b>${ltr(s.time+'–'+endTime(s))}</div>
-  <div class="what"><b>${esc(s.subject)}</b> · ${esc(other?.name||'')} ${code(other?.id||'')}<br>${stBadge(s.status)}${isOverdue(s)?' <span class="st st-teacher_absent">'+t('pendingRec')+'</span>':''}
+  <div class="what"><b>${esc(s.subject)}</b>${s.gkey?' <span class="gtag">'+t('groupTag')+'</span>':''} · ${esc(other?.name||'')} ${code(other?.id||'')}<br>${stBadge(s.status)}${isOverdue(s)?' <span class="st st-teacher_absent">'+t('pendingRec')+'</span>':''}
   ${s.topic?`<div class="muted">${t('taught')}: ${esc(s.topic)}</div>`:''}${s.notes?`<div class="muted">${t('teacherNotes')}: ${esc(s.notes)}</div>`:''}</div>
   ${s.homework?`<div class="muted">📝 ${t('homework')}: ${esc(s.homework)}</div>`:''}
   ${!teacherMode&&s.status==='done'?(s.rating?`<div class="muted">${t('yourRating')}: <span class="stars">${stars(s.rating)}</span></div>`:`<div class="rate">${t('rateLesson')}: ${[1,2,3,4,5].map(n=>`<button class="star" onclick="rate('${s.id}',${n})" aria-label="${n}">★</button>`).join('')}</div>`):''}
@@ -41,7 +41,7 @@ function hero(list,teacherMode){
   const n=nextOf(list);if(!n)return '';
   const other=teacherMode?S(n.studentId):T(n.teacherId),open=canJoin(n),liveNow=Date.now()>=startAt(n);
   return `<div class="next ${open?'open':''}"><div class="nx-info"><span class="nx-lbl">${t('nextSession')}</span>
-  <b class="nx-sub">${esc(n.subject)}</b><span>${dayName(n.date)} ${ltr(n.date.slice(5)+' · '+n.time+'–'+endTime(n))} · <bdi>${esc(other?.name||'')}</bdi></span>
+  <b class="nx-sub">${esc(n.subject)}${n.gkey?' <span class="gtag">'+t('groupTag')+'</span>':''}</b><span>${dayName(n.date)} ${ltr(n.date.slice(5)+' · '+n.time+'–'+endTime(n))} · <bdi>${esc(other?.name||'')}</bdi></span>
   <span class="nx-cd">${open?(liveNow?t('live'):t('startsIn')+' '+countdown(n)):t('startsIn')+' '+countdown(n)}</span></div>
   ${sessLink(n)?(open?`<a class="btn lg gold nx-btn" href="${esc(sessLink(n))}" target="_blank" rel="noopener">▶ ${t('joinNow')}</a>`:`<span class="btn lg nx-btn off" aria-disabled="true">▶ ${t('joinNow')}</span><small class="nx-hint">${t('opensAt')}</small>`):''}</div>`;
 }
